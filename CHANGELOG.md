@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-25
+
+The first stable version: what it does and its settings are those of 0.1.2, and
+stay compatible from here on.
+
 ## [0.1.2] - 2026-12-25
 
 ### Added
