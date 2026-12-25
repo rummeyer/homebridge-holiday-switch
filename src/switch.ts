@@ -30,7 +30,7 @@ export class DaySwitch {
     accessory.getService(Service.AccessoryInformation)!
       .setCharacteristic(Characteristic.Manufacturer, 'Homebridge')
       .setCharacteristic(Characteristic.Model, 'Holiday Switch')
-      .setCharacteristic(Characteristic.SerialNumber, config.kind);
+      .setCharacteristic(Characteristic.SerialNumber, config.id);
     this.#service = accessory.getService(Service.Switch) ?? accessory.addService(Service.Switch, config.name);
     this.#service.getCharacteristic(Characteristic.On).onSet((value) => this.#byHand(Boolean(value)));
   }

@@ -8,10 +8,12 @@ adheres to [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Two switches that turn on and off at set times: one on public holidays, one on
-  all other days.
+- Switches that turn on and off at set times, on public holidays, on all days but
+  those, on workdays, weekends, days off, bridge days, or the day before a day
+  off or a workday. As many as wanted, each with its own name and times.
 - The holidays of more than 200 countries, their states and regions.
-- Extra days that count as well, every year or once, and weekends if wanted.
+- Extra days that count as holidays, every year or once, and a weekend of other
+  days than Saturday and Sunday.
 - Switched by hand, a switch stays that way until its next time or midnight.
-- A settings page to choose the times and the place, which shows the next
-  holidays there.
+- A settings page to set it all up, which shows the next holidays and when each
+  switch is on next.

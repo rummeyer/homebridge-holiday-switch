@@ -2,7 +2,7 @@
   "pluginAlias": "HolidaySwitch",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "Two switches for automations: one turns on at a set time on public holidays, the other on all other days.",
+  "headerDisplay": "Switches for automations that turn on at a set time on public holidays, on workdays, on weekends and more.",
   "customUi": true,
   "customUiPath": "./homebridge-ui",
   "schema": {
@@ -13,6 +13,90 @@
         "type": "string",
         "default": "Holiday Switch",
         "description": "Only the log prefix."
+      },
+      "switches": {
+        "title": "Switches",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "title": "ID",
+              "type": "string",
+              "description": "What HomeKit knows it by; the name if empty."
+            },
+            "days": {
+              "title": "On",
+              "type": "string",
+              "default": "holiday",
+              "oneOf": [
+                {
+                  "title": "Public holidays",
+                  "enum": [
+                    "holiday"
+                  ]
+                },
+                {
+                  "title": "No holiday",
+                  "enum": [
+                    "noHoliday"
+                  ]
+                },
+                {
+                  "title": "Workdays",
+                  "enum": [
+                    "workday"
+                  ]
+                },
+                {
+                  "title": "Weekends",
+                  "enum": [
+                    "weekend"
+                  ]
+                },
+                {
+                  "title": "Days off",
+                  "enum": [
+                    "dayOff"
+                  ]
+                },
+                {
+                  "title": "Bridge days",
+                  "enum": [
+                    "bridgeDay"
+                  ]
+                },
+                {
+                  "title": "Before a day off",
+                  "enum": [
+                    "beforeDayOff"
+                  ]
+                },
+                {
+                  "title": "Before a workday",
+                  "enum": [
+                    "beforeWorkday"
+                  ]
+                }
+              ]
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "from": {
+              "title": "From",
+              "type": "string",
+              "placeholder": "09:00"
+            },
+            "to": {
+              "title": "To",
+              "type": "string",
+              "placeholder": "18:00",
+              "description": "00:00 is the end of the day."
+            }
+          }
+        }
       },
       "country": {
         "title": "Country",
@@ -40,64 +124,23 @@
         },
         "description": "Days that count as well: 12-24 for every year, 2027-05-07 for one."
       },
-      "weekends": {
-        "title": "Weekends count as holidays",
-        "type": "boolean",
-        "default": false
-      },
-      "holiday": {
-        "title": "On holidays",
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "title": "Switch for holidays",
-            "type": "boolean",
-            "default": true
-          },
-          "name": {
-            "title": "Name",
-            "type": "string",
-            "placeholder": "Public Holiday"
-          },
-          "from": {
-            "title": "On from",
-            "type": "string",
-            "placeholder": "09:00"
-          },
-          "to": {
-            "title": "To",
-            "type": "string",
-            "placeholder": "18:00",
-            "description": "00:00 is the end of the day."
-          }
-        }
-      },
-      "noHoliday": {
-        "title": "On other days",
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "title": "Switch for all other days",
-            "type": "boolean",
-            "default": true
-          },
-          "name": {
-            "title": "Name",
-            "type": "string",
-            "placeholder": "No Holiday"
-          },
-          "from": {
-            "title": "On from",
-            "type": "string",
-            "placeholder": "09:00"
-          },
-          "to": {
-            "title": "To",
-            "type": "string",
-            "placeholder": "18:00",
-            "description": "00:00 is the end of the day."
-          }
-        }
+      "weekend": {
+        "title": "Weekend",
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "enum": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday"
+          ]
+        },
+        "description": "Saturday and Sunday if not set."
       }
     }
   }

@@ -1,7 +1,7 @@
 <h1 align="center">homebridge-holiday-switch</h1>
 
 <p align="center">
-  Two switches for the Apple Home app: one turns on at a set time <b>on public holidays</b>, the other <b>on all other days</b> &mdash; for automations that should run only on holidays, or not on them.
+  Switches for the Apple Home app that turn on at a set time on <b>public holidays</b>, <b>workdays</b>, <b>weekends</b>, <b>bridge days</b> or the evening before &mdash; for automations that should run only then.
 </p>
 
 <p align="center">
@@ -20,14 +20,14 @@
 ---
 
 HomeKit knows weekdays, but no holidays: the blinds go up at 6:30 on Christmas
-Day as on any other Friday. This plugin adds two switches that know them, and an
+Day as on any other Friday. This plugin adds switches that know them, and an
 automation needs nothing more than "when this switch turns on".
 
 - **More than 200 countries**, with the holidays of their states and regions
 - **Calculated on your machine**, Easter included: no server, no account, nothing
   to update every year
 - **Extra days** of your own, such as Christmas Eve
-- **Weekends** count as holidays, if you like
+- **As many switches as you like**, each with its days, its name and its times
 
 ## Installation
 
@@ -38,24 +38,35 @@ it, or:
 npm install -g homebridge-holiday-switch
 ```
 
-Then set the times, choose the **country**, and the **state** if it has holidays of its own.
-The settings show the next holidays there.
+Then choose the **country**, and the **state** if it has holidays of its own.
+The settings show the next holidays there, and when each switch is on next.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rummeyer/homebridge-holiday-switch/main/docs/settings-dark.png">
-    <img src="https://raw.githubusercontent.com/rummeyer/homebridge-holiday-switch/main/docs/settings-light.png" alt="The plugin's settings: the two switches with their times, Germany and Baden-Württemberg chosen, extra days, and the list of the next holidays" width="560">
+    <img src="https://raw.githubusercontent.com/rummeyer/homebridge-holiday-switch/main/docs/settings-light.png" alt="The plugin's settings: four switches with their days, names and times, Germany and Baden-Württemberg chosen, extra days, the weekend, and the list of the next holidays" width="560">
   </picture>
 </p>
 
+## The switches
+
+| On | Which days |
+| --- | --- |
+| **Public holidays** | Holidays and your extra days |
+| **No holiday** | All days but those, weekends included |
+| **Workdays** | Monday to Friday, without holidays |
+| **Weekends** | Saturday and Sunday, or the days you tick |
+| **Days off** | Weekends and holidays |
+| **Bridge days** | One workday between two days off, such as the Friday after Ascension Day |
+| **Before a day off** | For the evening before: a Friday, or Christmas Eve |
+| **Before a workday** | For the evening before: a Sunday, usually |
+
+The first four are there to begin with, from 9:00 to 18:00. Change them, delete
+them, or **+ Add** others — the same days twice as well, at other times.
+
 ## Automations
 
-| Switch | On |
-| --- | --- |
-| **Public Holiday** | on holidays, from 9:00 to 18:00 |
-| **No Holiday** | on all other days, from 9:00 to 18:00 |
-
-Each has times of its own in the settings. In the Home app, add an automation:
+In the Home app, add an automation:
 
 1. **An Accessory is Controlled**, choose the switch, **Turns On**.
 2. Choose what should happen.
@@ -69,29 +80,36 @@ Automations need a home hub: a HomePod or an Apple TV.
 
 | | Default | |
 | --- | --- | --- |
-| `holiday` | on, 09:00 to 18:00 | The switch for holidays: `enabled`, `name`, `from`, `to` |
-| `noHoliday` | on, 09:00 to 18:00 | The switch for all other days, the same way |
+| `switches` | the first four above | The list of switches, see below |
 | `country` | none | Its two-letter code, such as `DE` |
 | `state` | none | The code of the state or province, such as `BW`. Without it, only the holidays of the whole country count. |
 | `region` | none | The code of a region within the state, where it has holidays of its own |
-| `extraDays` | none | Days that count as well: `12-24` for every year, `2027-05-07` for one |
-| `weekends` | `false` | Saturday and Sunday count as holidays |
+| `extraDays` | none | Days that count as holidays too: `12-24` for every year, `2027-05-07` for one |
+| `weekend` | `["saturday", "sunday"]` | The days of the weekend |
 
-The name of a switch is the one it is first added with. `to` must be later than
-`from`; `00:00` there is the end of the day. A switch that is on for the whole
-day does not turn off and on again between two such days.
+| For each switch | Default | |
+| --- | --- | --- |
+| `days` | | `holiday`, `noHoliday`, `workday`, `weekend`, `dayOff`, `bridgeDay`, `beforeDayOff` or `beforeWorkday` |
+| `name` | that of its days | Its name in HomeKit when it is first added |
+| `from`, `to` | `09:00`, `18:00` | When it is on. `to` must be the later one; `00:00` there is the end of the day. |
+| `id` | the name | What HomeKit knows it by. The settings page gives each one its own, so it can be renamed. |
 
 ```json
 {
   "platform": "HolidaySwitch",
   "name": "Holiday Switch",
-  "holiday": { "from": "09:00", "to": "10:00" },
-  "noHoliday": { "from": "06:30", "to": "08:00" },
   "country": "DE",
   "state": "BW",
-  "extraDays": ["12-24", "12-31"]
+  "extraDays": ["12-24", "12-31"],
+  "switches": [
+    { "days": "workday", "from": "06:30", "to": "08:00" },
+    { "days": "dayOff", "name": "Lie-in", "from": "09:00", "to": "10:00" }
+  ]
 }
 ```
+
+A switch that is on for the whole day does not turn off and on again between two
+such days, so it starts an automation only on the first.
 
 What counts are full public holidays. Afternoons off, school holidays and days
 such as Mother's Day do not; add them as extra days if you like.

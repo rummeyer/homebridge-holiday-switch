@@ -13,7 +13,9 @@ class Accessory extends hap.Accessory {
   context: Record<string, unknown> = {};
 }
 
-const HERE = { country: 'DE', state: 'BW' };
+const HOLIDAY = { id: 'h', days: 'holiday' };
+const NO_HOLIDAY = { id: 'n', days: 'noHoliday' };
+const HERE = { country: 'DE', state: 'BW', switches: [HOLIDAY, NO_HOLIDAY] };
 const MINUTE = 60_000;
 
 afterEach(() => mock.timers.reset());
@@ -64,7 +66,7 @@ test('Homebridge is given the platform under its name', () => {
 
 test('each switch is on at its times on its days', () => {
   clock(new Date(2027, 0, 5, 8, 58, 30));
-  const plugin = start({ ...HERE, holiday: { from: '10:00', to: '10:05' } });
+  const plugin = start({ ...HERE, switches: [{ ...HOLIDAY, from: '10:00', to: '10:05' }, NO_HOLIDAY] });
   assert.deepEqual(plugin.all.map(({ displayName }) => displayName), ['Public Holiday', 'No Holiday']);
   assert.deepEqual(plugin.on(), [false, false]);
   pass(1);
@@ -82,9 +84,9 @@ test('each switch is on at its times on its days', () => {
   pass(5);
   assert.deepEqual(plugin.on(), [false, false]);
   assert.deepEqual(plugin.lines, [
-    'info: 2027-01-05 is not a holiday. Next: Epiphany, 2027-01-06',
+    'info: 2027-01-05 is a workday. Next holiday: Epiphany, 2027-01-06',
     'info: Public Holiday: off', 'info: No Holiday: off', 'info: No Holiday: on', 'info: No Holiday: off',
-    'info: 2027-01-06 is a holiday: Epiphany. Next: Good Friday, 2027-03-26',
+    'info: 2027-01-06 is a holiday, Epiphany. Next holiday: Good Friday, 2027-03-26',
     'info: Public Holiday: on', 'info: Public Holiday: off',
   ]);
   plugin.stop();
@@ -92,7 +94,7 @@ test('each switch is on at its times on its days', () => {
 
 test('a switch for the whole day goes on at midnight and off at the next', () => {
   clock(new Date(2027, 0, 5, 23, 59));
-  const plugin = start({ ...HERE, holiday: { from: '00:00', to: '00:00' } });
+  const plugin = start({ ...HERE, switches: [{ ...HOLIDAY, from: '00:00', to: '00:00' }, NO_HOLIDAY] });
   assert.deepEqual(plugin.on(), [false, false]);
   pass(1);
   assert.deepEqual(plugin.on(), [true, false]);
@@ -110,17 +112,15 @@ test('started within its times it is on at once', () => {
   plugin.stop();
 });
 
-test('weekends count as holidays only if they are to', () => {
+test('workdays and weekends have theirs', () => {
   clock(new Date(2027, 0, 9, 10));
-  const plain = start(HERE);
-  assert.deepEqual(plain.on(), [false, true], 'a Saturday');
-  plain.stop();
-  const free = start({ ...HERE, weekends: true });
-  assert.deepEqual(free.on(), [true, false]);
-  assert.match(free.lines[0]!, /a weekend, which counts as a holiday/);
+  const plugin = start({ ...HERE, switches: [{ days: 'workday' }, { days: 'weekend' }] });
+  assert.deepEqual(plugin.all.map(({ displayName }) => displayName), ['Workday', 'Weekend']);
+  assert.deepEqual(plugin.on(), [false, true], 'a Saturday');
+  assert.match(plugin.lines[0]!, /2027-01-09 is a weekend day/);
   pass(2 * 24 * 60);
-  assert.deepEqual(free.on(), [false, true], 'and Monday not');
-  free.stop();
+  assert.deepEqual(plugin.on(), [true, false], 'Monday');
+  plugin.stop();
 });
 
 test('switched by hand it stays so until its next time, also over a restart', async () => {
@@ -146,11 +146,11 @@ test('switched by hand it stays so until its next time, also over a restart', as
   second.stop();
 });
 
-test('a switch taken out of the settings goes from HomeKit', () => {
+test('a switch taken out of the settings goes from HomeKit, one renamed stays the same', () => {
   clock(new Date(2027, 0, 5, 12));
   const first = start(HERE);
   first.stop();
-  const second = start({ ...HERE, noHoliday: { enabled: false } }, first.all);
+  const second = start({ ...HERE, switches: [{ ...HOLIDAY, name: 'Lie-in', days: 'dayOff' }] }, first.all);
   assert.deepEqual(second.removed.map(({ displayName }) => displayName), ['No Holiday']);
   assert.deepEqual(second.registered, []);
   second.stop();
@@ -159,11 +159,11 @@ test('a switch taken out of the settings goes from HomeKit', () => {
 test('without a country it says so, with a wrong one too, and the switches are there', () => {
   clock(new Date(2027, 0, 1, 12));
   const none = start({});
-  assert.deepEqual(none.on(), [false, true]);
+  assert.deepEqual(none.on(), [false, true, true, false]);
   assert.equal(none.lines[0], 'warn: No country set: choose one in the settings');
   none.stop();
   const wrong = start({ country: 'XX' });
-  assert.equal(wrong.lines[0], 'error: Settings: left out: no country "XX" is known');
+  assert.equal(wrong.lines[0], 'error: Left out: no country "XX" is known');
   wrong.stop();
 });
 
