@@ -1,7 +1,8 @@
 /**
- * The settings page's form: the switches with their days and times, the
- * country, the state and region where they have holidays of their own, extra
- * days, the weekend, and the next holidays that come of it.
+ * The settings page's form: one switch at a time, picked by its name from a
+ * list, with its days and times; below it, for all of them, the country, the
+ * state and region where they have holidays of their own, extra days, the
+ * weekend, and the next holidays that come of it.
  *
  * Changes go to Homebridge as they are made (`updatePluginConfig`) and are
  * saved with the Save button of the settings window. Only what differs from
@@ -36,22 +37,18 @@
   const css = `
   .hs-title { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; opacity: .65; margin: 1.5rem 0 .5rem; }
   .hs-title.hs-first { margin-top: 0; }
-  .hs-switch { display: grid; grid-template-columns: 1.4fr 1.3fr .9fr .9fr auto; gap: .25rem .75rem; align-items: end; margin-bottom: .9rem; }
-  .hs-switch label { font-size: .78rem; opacity: .65; margin-bottom: .15rem; }
-  .hs-switch .form-control, .hs-switch .form-select { width: 100%; }
-  .hs-switch .hs-help { grid-column: 1 / -1; margin: 0; }
-  @media (max-width: 36rem) {
-    .hs-switch { grid-template-columns: 1fr 1fr auto; padding-bottom: .75rem; border-bottom: 1px solid rgba(128, 128, 128, .3); }
-    .hs-switch > .hs-wide { grid-column: 1 / -1; }
-  }
+  .hs-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: 1rem; }
+  .hs-bar select { width: 14rem; max-width: 100%; }
   .hs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem 1rem; }
+  .hs-grid.hs-switch { grid-template-columns: 1fr 1fr; }
   .hs-grid .form-select, .hs-grid .form-control { width: 100%; }
   .hs-week { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
   /* Not Bootstrap's form-check: Homebridge's styles come after these and would move the box. */
   .hs-check { display: flex; align-items: center; gap: .4rem; }
   .hs-check .form-check-input { flex: none; width: 1.1rem; height: 1.1rem; margin: 0; }
   .hs-help { font-size: .78rem; line-height: 1.4; opacity: .65; margin-top: .2rem; }
-  .hs-error { font-size: .78rem; color: #d64545; margin-top: 1rem; }
+  .hs-error { font-size: .78rem; color: #d64545; margin-top: .2rem; }
+  .hs-problems { margin-top: 1rem; }
   .hs-days { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1.25rem; font-size: .9rem; margin: 0; }
   .hs-days dt { font-weight: normal; opacity: .65; font-variant-numeric: tabular-nums; }
   .hs-days dd { margin: 0; }
@@ -82,6 +79,31 @@
     }
   }
 
+  /**
+   * Makes `button` ask "SURE?" on the first click and run `onSure` on a second
+   * one within five seconds — on the button rather than with confirm(), which
+   * the settings window's frame may not be allowed to show.
+   */
+  function askTwice(button, onSure) {
+    const label = button.textContent;
+    let armed = null;
+    button.addEventListener('click', () => {
+      if (!armed) {
+        button.textContent = 'SURE?';
+        button.classList.replace('btn-outline-danger', 'btn-danger');
+        armed = setTimeout(() => {
+          armed = null;
+          button.textContent = label;
+          button.classList.replace('btn-danger', 'btn-outline-danger');
+        }, 5000);
+        return;
+      }
+      clearTimeout(armed);
+      onSure();
+    });
+    return button;
+  }
+
   async function mount(container, { homebridge }) {
     const configs = await homebridge.getPluginConfig();
     if (!configs.length) {
@@ -94,10 +116,11 @@
       : DEFAULT_SWITCHES.map((each) => ({ ...each }));
     let pending;
     let asked = 0;
-    let ids = 0;
+    let selected = config.switches.length ? 0 : -1;
+    /** For each switch the next day it is on, as last answered. */
+    let nextOn = [];
 
     function field(label, input, help) {
-      input.id ||= `hs-${++ids}`;
       const box = el('div', {}, el('label', { for: input.id, class: 'form-label' }, label), input);
       if (help) {
         box.append(el('div', { class: 'hs-help' }, help));
@@ -105,14 +128,14 @@
       return box;
     }
 
-    const list = el('div');
+    const switches = el('div');
     const country = el('select', { class: 'form-select', id: 'hs-country' });
     const state = el('select', { class: 'form-select', id: 'hs-state' });
     const region = el('select', { class: 'form-select', id: 'hs-region' });
     const extra = el('input', { type: 'text', class: 'form-control', placeholder: '12-24, 12-31', id: 'hs-extra' });
     const stateField = field('State', state, 'For holidays only this state has.');
     const regionField = field('Region', region, 'For holidays only this region has.');
-    const problems = el('div', { class: 'hs-error' });
+    const problems = el('div', { class: 'hs-error hs-problems' });
     const days = el('dl', { class: 'hs-days' });
     const next = el('div', {}, el('div', { class: 'hs-title' }, 'Next holidays'), days);
 
@@ -149,10 +172,8 @@
       fill(country, answer.countries, config.country, 'Choose…');
       fill(state, answer.states, config.state, 'None', stateField);
       fill(region, answer.regions, config.region, 'None', regionField);
-      [...list.children].forEach((row, index) => {
-        const day = answer.switches[index];
-        row.querySelector('.hs-help').textContent = day ? `Next: ${written(day)}` : 'Not on';
-      });
+      nextOn = answer.switches;
+      showNext();
       problems.replaceChildren(...answer.problems.map((problem) => el('div', {}, `Left out: ${problem}`)));
       problems.hidden = !answer.problems.length;
       days.replaceChildren(...answer.next.flatMap((holiday) => [el('dt', {}, written(holiday.day)), el('dd', {}, holiday.name)]));
@@ -167,25 +188,99 @@
       }, wait);
     }
 
-    /** A switch's row: its days, its name, its times. */
-    function row(own) {
-      const kind = el('select', { class: 'form-select' }, ...Object.entries(KINDS).map(([key, [label]]) => el('option', { value: key }, label)));
-      kind.value = own.days;
-      const name = el('input', { type: 'text', class: 'form-control' });
-      name.value = own.name ?? '';
-      const suggest = () => { name.placeholder = KINDS[own.days]?.[1] ?? ''; };
-      suggest();
-      kind.addEventListener('change', () => {
-        own.days = kind.value;
-        suggest();
-        changed();
+    const standard = (own) => KINDS[own.days]?.[1] ?? 'Switch';
+    const nameOf = (own) => own.name || standard(own);
+
+    /** Gives a switch the name of its days, with a number if another has it. */
+    function nameByDays(own) {
+      const names = new Set(config.switches.filter((other) => other !== own).map(nameOf));
+      let name = standard(own);
+      for (let n = 2; names.has(name); n++) {
+        name = `${standard(own)} ${n}`;
+      }
+      set(own, 'name', name, standard(own));
+    }
+
+    /** Whether the name is still the one given by its days. */
+    const namedByDays = (own) => !own.name || new RegExp(`^${standard(own)}( \\d+)?$`).test(own.name);
+
+    /** Says under the switch when it is on next. */
+    function showNext() {
+      const line = switches.querySelector('.hs-next');
+      if (line) {
+        line.textContent = nextOn[selected] ? `Next: ${written(nextOn[selected])}` : 'Not on in the next year.';
+      }
+    }
+
+    function renderSwitches() {
+      switches.replaceChildren(bar(), selected >= 0
+        ? switchForm(config.switches[selected])
+        : el('p', { class: 'text-muted' }, 'No switch yet. Add one for the days you want.'));
+      showNext();
+    }
+
+    function bar() {
+      const list = el('select', { class: 'form-select', 'aria-label': 'Switch', id: 'hs-list' },
+        ...config.switches.map((own, index) => el('option', { value: index }, nameOf(own))));
+      list.value = String(selected);
+      list.addEventListener('change', () => {
+        selected = Number(list.value);
+        renderSwitches();
       });
+      const add = el('button', { type: 'button', class: 'btn btn-primary' }, '+ Add');
+      add.addEventListener('click', () => {
+        // An id of its own, so it stays the same switch in HomeKit under another name.
+        const own = { id: Math.random().toString(36).slice(2, 10), days: 'holiday' };
+        config.switches.push(own);
+        nameByDays(own);
+        selected = config.switches.length - 1;
+        changed();
+        renderSwitches();
+        container.querySelector('#hs-on').focus();
+      });
+      const remove = askTwice(el('button', { type: 'button', class: 'btn btn-outline-danger' }, 'Delete'), () => {
+        config.switches.splice(selected, 1);
+        nextOn.splice(selected, 1);
+        selected = config.switches.length ? 0 : -1;
+        changed();
+        renderSwitches();
+      });
+      remove.disabled = selected < 0;
+      return el('div', { class: 'hs-bar' }, ...(config.switches.length ? [list] : []), add, remove);
+    }
+
+    /** The switch picked: its name, its days, its times. */
+    function switchForm(own) {
+      const name = el('input', { type: 'text', class: 'form-control', id: 'hs-name' });
+      const kind = el('select', { class: 'form-select', id: 'hs-on' }, ...Object.entries(KINDS).map(([key, [label]]) => el('option', { value: key }, label)));
+      const nameError = el('div', { class: 'hs-error' });
+      nameError.textContent = 'Another switch has this name.';
+      const showClash = () => {
+        nameError.hidden = !config.switches.some((other) => other !== own && nameOf(other) === nameOf(own));
+      };
+      /** Shows the name in the list too. */
+      const showName = () => {
+        name.placeholder = standard(own);
+        container.querySelector(`#hs-list option[value="${selected}"]`).textContent = nameOf(own);
+        showClash();
+      };
       name.addEventListener('input', () => {
         set(own, 'name', name.value.trim());
+        showName();
         changed(500);
       });
+      kind.addEventListener('change', () => {
+        const follow = namedByDays(own);
+        own.days = kind.value;
+        if (follow) {
+          nameByDays(own);
+          name.value = own.name ?? '';
+        }
+        showName();
+        changed();
+      });
       const time = (key) => {
-        const input = el('input', { type: 'time', class: 'form-control' });
+        const input = el('input', { type: 'time', class: 'form-control', id: `hs-${key}` });
         input.value = own[key] ?? DEFAULTS[key];
         input.addEventListener('input', () => {
           set(own, key, input.value, DEFAULTS[key]);
@@ -193,29 +288,16 @@
         });
         return input;
       };
-      const remove = el('button', { type: 'button', class: 'btn btn-outline-danger', title: 'Delete', 'aria-label': 'Delete' }, '✕');
-      const wide = field('On', kind);
-      wide.className = 'hs-wide';
+      name.value = own.name ?? '';
+      kind.value = own.days;
       const nameField = field('Name', name);
-      nameField.className = 'hs-wide';
-      const element = el('div', { class: 'hs-switch' },
-        wide, nameField, field('From', time('from')), field('To', time('to')), remove, el('div', { class: 'hs-help' }));
-      remove.addEventListener('click', () => {
-        config.switches.splice(config.switches.indexOf(own), 1);
-        element.remove();
-        changed();
-      });
-      return element;
+      nameField.append(nameError);
+      const onField = field('On', kind);
+      onField.append(el('div', { class: 'hs-help hs-next' }));
+      name.placeholder = standard(own);
+      showClash();
+      return el('div', { class: 'hs-grid hs-switch' }, nameField, onField, field('From', time('from')), field('To', time('to')));
     }
-
-    const add = el('button', { type: 'button', class: 'btn btn-outline-primary btn-sm' }, '+ Add');
-    add.addEventListener('click', () => {
-      // An id of its own, so it stays the same switch in HomeKit under another name.
-      const own = { id: Math.random().toString(36).slice(2, 10), days: 'holiday' };
-      config.switches.push(own);
-      list.append(row(own));
-      changed();
-    });
 
     /** The days of the weekend, to tick. */
     function week() {
@@ -260,9 +342,9 @@
 
     extra.value = Array.isArray(config.extraDays) ? config.extraDays.join(', ') : '';
     stateField.hidden = regionField.hidden = problems.hidden = next.hidden = true;
-    list.append(...config.switches.map(row));
+    renderSwitches();
     container.replaceChildren(
-      el('div', { class: 'hs-title hs-first' }, 'Switches'), list, add,
+      el('div', { class: 'hs-title hs-first' }, 'Switches'), switches,
       el('div', { class: 'hs-title' }, 'Holidays'),
       el('div', { class: 'hs-grid' },
         field('Country', country), stateField, regionField,

@@ -1,7 +1,7 @@
 {
   "name": "homebridge-holiday-switch",
   "displayName": "Holiday Switch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Homebridge plugin with switches for HomeKit automations that turn on at a set time on public holidays, workdays, weekends or bridge days, by country and state",
   "license": "MIT",
   "author": "Oliver Rummeyer",

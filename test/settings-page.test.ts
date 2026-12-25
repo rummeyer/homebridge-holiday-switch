@@ -30,24 +30,16 @@ async function open(configs: object[] = [], request?: (path: string, config: any
   };
   return {
     field, saved, pass,
-    /** The fields of a switch: its days, name, from and to. */
-    row: (index: number) => {
-      const [name, from, to] = box.querySelectorAll('.hs-switch')[index].querySelectorAll('input');
-      return { days: box.querySelectorAll('.hs-switch select')[index], name, from, to, help: box.querySelectorAll('.hs-switch .hs-help')[index].textContent };
-    },
-    async enter(input: any, value: string, event = 'input') {
-      input.value = value;
-      input.dispatchEvent(new window.Event(event, { bubbles: true }));
-      await pass(600);
-      await settle();
-    },
     async press(button: any) { button.click(); await pass(10); },
+    button: (text: string) => [...box.querySelectorAll('button')].find((button: any) => button.textContent === text),
+    names: () => [...box.querySelectorAll('#hs-list option')].map((option: any) => option.textContent),
+    nextOn: () => box.querySelector('.hs-next').textContent,
     box,
     choose: (id: string, value: string) => change(id, value, 'change'),
     type: (id: string, value: string) => change(id, value, 'input'),
     shown: (id: string) => !field(id).parentElement.hidden,
     config: () => saved.at(-1)[0],
-    error: () => { const line = box.querySelector('.hs-error'); return line.hidden ? '' : line.textContent; },
+    error: () => { const line = box.querySelector('.hs-problems'); return line.hidden ? '' : line.textContent; },
     days: () => [...box.querySelectorAll('dt')].map((dt: any) => `${dt.textContent} ${dt.nextSibling.textContent}`),
   };
 }
@@ -96,39 +88,73 @@ test('extra days are typed in a row, and a wrong one is said', async () => {
   assert.deepEqual(form.config()._bridge, { port: 1 }, 'the rest stays');
 });
 
-test('a switch: its days, name and times; only what differs is written, and goes again', async () => {
+test('a switch: its name, days and times; only what differs is written, and goes again', async () => {
   const form = await open([PLATFORM]);
-  assert.equal(form.row(0).from.value, '09:00');
-  assert.equal(form.row(0).name.placeholder, 'Workday');
-  assert.equal(form.row(0).help, 'Next: Mon, 20 Dec 2027');
-  await form.enter(form.row(0).days, 'weekend', 'change');
-  assert.equal(form.row(0).name.placeholder, 'Weekend');
-  assert.equal(form.row(0).help, 'Next: Sat, 25 Dec 2027');
-  await form.enter(form.row(0).name, 'Lie-in');
-  await form.enter(form.row(0).from, '10:30');
-  await form.enter(form.row(0).to, '00:00');
+  assert.deepEqual([form.names(), form.field('from').value, form.nextOn()], [['Workday'], '09:00', 'Next: Mon, 20 Dec 2027']);
+  await form.choose('on', 'weekend');
+  assert.deepEqual([form.names(), form.field('name').placeholder, form.nextOn()], [['Weekend'], 'Weekend', 'Next: Sat, 25 Dec 2027']);
+  await form.type('name', 'Lie-in');
+  await form.type('from', '10:30');
+  await form.type('to', '00:00');
+  assert.deepEqual(form.names(), ['Lie-in']);
   assert.deepEqual(form.config().switches, [{ id: 'a', days: 'weekend', name: 'Lie-in', from: '10:30', to: '00:00' }]);
-  await form.enter(form.row(0).to, '08:00');
+  await form.choose('on', 'dayOff');
+  assert.deepEqual(form.names(), ['Lie-in'], 'a name of its own stays');
+  await form.type('to', '08:00');
   assert.match(form.error(), /Left out: the switch "Lie-in"/);
-  assert.equal(form.row(0).help, 'Not on');
-  await form.enter(form.row(0).name, ' ');
-  await form.enter(form.row(0).from, '09:00');
-  await form.enter(form.row(0).to, '');
-  assert.deepEqual(form.config().switches, [{ id: 'a', days: 'weekend' }]);
+  assert.equal(form.nextOn(), 'Not on in the next year.');
+  await form.type('name', ' ');
+  await form.type('from', '09:00');
+  await form.type('to', '');
+  assert.deepEqual(form.config().switches, [{ id: 'a', days: 'dayOff' }]);
+  assert.deepEqual(form.names(), ['Day Off']);
 });
 
-test('switches are added and deleted, each with an id of its own', async () => {
-  const form = await open([{ ...PLATFORM, switches: [{ id: 'a', days: 'workday', name: 'Up' }, null, { days: 'odd' }] }]);
-  assert.equal(form.row(1).days.value, '');
-  const add = [...form.box.querySelectorAll('button')].find((button: any) => button.textContent === '+ Add');
-  await form.press(add);
-  await form.press(add);
-  const ids = form.config().switches.slice(2).map(({ id }: any) => id);
-  assert.match(ids.join(' '), /^\w{4,8} \w{4,8}$/);
-  assert.notEqual(ids[0], ids[1]);
-  await form.press(form.box.querySelectorAll('.hs-switch button')[1]);
-  assert.deepEqual(form.config().switches.map(({ days }: any) => days), ['workday', 'holiday', 'holiday']);
-  assert.equal(form.box.querySelectorAll('.hs-switch').length, 3);
+test('switches are picked by name', async () => {
+  const form = await open([{ ...PLATFORM, switches: [{ id: 'a', days: 'workday', name: 'Up', from: '06:30' }, null, { days: 'odd' }, { id: 'c', days: 'weekend' }] }]);
+  assert.deepEqual(form.names(), ['Up', 'Switch', 'Weekend']);
+  assert.equal(form.field('from').value, '06:30');
+  await form.choose('list', '2');
+  assert.deepEqual([form.field('on').value, form.field('from').value, form.nextOn()], ['weekend', '09:00', 'Next: Sat, 25 Dec 2027']);
+  await form.type('from', '10:00');
+  assert.deepEqual(form.config().switches[2], { id: 'c', days: 'weekend', from: '10:00' });
+  const clash = () => !form.field('name').parentElement.querySelector('.hs-error').hidden;
+  assert.ok(!clash());
+  await form.type('name', 'Up');
+  assert.ok(clash());
+  await form.choose('list', '1');
+  await form.choose('list', '2');
+  assert.ok(clash(), 'said when it is picked again');
+});
+
+test('one more is added with a name not taken, which follows its days, and deleted when asked twice', async () => {
+  const form = await open([PLATFORM]);
+  await form.press(form.button('+ Add'));
+  await form.press(form.button('+ Add'));
+  assert.deepEqual(form.names(), ['Workday', 'Public Holiday', 'Public Holiday 2']);
+  assert.equal(form.field('list').value, '2', 'and is the one shown');
+  await form.choose('on', 'workday');
+  assert.deepEqual(form.names(), ['Workday', 'Public Holiday', 'Workday 2']);
+  await form.choose('on', 'bridgeDay');
+  const [, one, two] = form.config().switches;
+  assert.match(`${one.id} ${two.id}`, /^\w{4,8} \w{4,8}$/);
+  assert.notEqual(one.id, two.id);
+  assert.deepEqual({ ...two, id: '' }, { id: '', days: 'bridgeDay' }, 'its usual name is not written');
+
+  await form.press(form.button('Delete'));
+  assert.equal(form.names().length, 3);
+  await form.pass(5000);
+  assert.equal(form.button('SURE?'), undefined, 'forgotten after a while');
+  for (let left = 3; left > 0; left--) {
+    await form.press(form.button('Delete'));
+    await form.press(form.button('SURE?'));
+    assert.equal(form.names().length, left - 1);
+  }
+  assert.deepEqual(form.config().switches, []);
+  assert.equal(form.button('Delete').disabled, true);
+  assert.match(form.box.textContent, /No switch yet/);
+  await form.press(form.button('+ Add'));
+  assert.deepEqual(form.names(), ['Public Holiday']);
 });
 
 test('the weekend is ticked, and not written when it is the usual one', async () => {

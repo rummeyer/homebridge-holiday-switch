@@ -44,7 +44,7 @@ The settings show the next holidays there, and when each switch is on next.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rummeyer/homebridge-holiday-switch/main/docs/settings-dark.png">
-    <img src="https://raw.githubusercontent.com/rummeyer/homebridge-holiday-switch/main/docs/settings-light.png" alt="The plugin's settings: four switches with their days, names and times, Germany and Baden-Württemberg chosen, extra days, the weekend, and the list of the next holidays" width="560">
+    <img src="https://raw.githubusercontent.com/rummeyer/homebridge-holiday-switch/main/docs/settings-light.png" alt="The plugin's settings: a switch picked from the list by its name, with its days and times, Germany and Baden-Württemberg chosen, extra days, the weekend, and the list of the next holidays" width="560">
   </picture>
 </p>
 
@@ -61,8 +61,9 @@ The settings show the next holidays there, and when each switch is on next.
 | **Before a day off** | For the evening before: a Friday, or Christmas Eve |
 | **Before a workday** | For the evening before: a Sunday, usually |
 
-The first four are there to begin with, from 9:00 to 18:00. Change them, delete
-them, or **+ Add** others — the same days twice as well, at other times.
+The first four are there to begin with, from 9:00 to 18:00. Pick one by its name
+to change or delete it, or **+ Add** others — for the same days as well, at
+other times.
 
 ## Automations
 
