@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/rummeyer/homebridge-holiday-switch/main/docs/icon.png" alt="" width="120" height="120">
+</p>
+
 <h1 align="center">homebridge-holiday-switch</h1>
 
 <p align="center">
