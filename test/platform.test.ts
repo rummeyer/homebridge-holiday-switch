@@ -156,6 +156,66 @@ test('a switch taken out of the settings goes from HomeKit, one renamed stays th
   second.stop();
 });
 
+test('a switch with a mistake in its settings stays in HomeKit, off, until it is put right', () => {
+  clock(new Date(2027, 0, 5, 12));
+  const first = start(HERE);
+  first.stop();
+  assert.deepEqual(first.on(), [false, true]);
+  const second = start({ ...HERE, switches: [HOLIDAY, { ...NO_HOLIDAY, from: '19:00' }] }, first.all);
+  assert.deepEqual([second.removed, second.registered], [[], []]);
+  assert.match(second.lines[0]!, /^error: Left out: the switch "No Holiday"/);
+  assert.deepEqual(second.on(), [false, false]);
+  second.stop();
+  const third = start(HERE, first.all);
+  assert.deepEqual([third.registered, third.on()], [[], [false, true]]);
+  third.stop();
+});
+
+test('new times end what was set by hand', async () => {
+  clock(new Date(2027, 0, 5, 12));
+  const first = start(HERE);
+  await first.byHand(0, true);
+  first.stop();
+  const second = start({ ...HERE, switches: [{ ...HOLIDAY, to: '13:00' }, NO_HOLIDAY] }, first.all);
+  assert.deepEqual(second.on(), [false, true]);
+  second.stop();
+});
+
+test('in the nights the clocks change it goes on once', () => {
+  const zone = process.env.TZ;
+  process.env.TZ = 'Europe/Berlin';
+  try {
+    /** The times of day, in UTC, a Sunday switch goes on and off. */
+    const night = (from: string, to: string, midnight: string) => {
+      clock(new Date(midnight));
+      const plugin = start({ switches: [{ days: 'weekend', from, to }] });
+      const changes: string[] = [];
+      for (let minute = 0, on = false; minute < 6 * 60; minute++) {
+        pass(1);
+        if (plugin.on()[0] !== on) {
+          on = !on;
+          changes.push(new Date().toISOString().slice(11, 16));
+        }
+      }
+      plugin.stop();
+      mock.timers.reset();
+      return changes;
+    };
+    const back = '2026-10-24T22:00:00Z';
+    assert.deepEqual(night('02:30', '02:45', back), ['00:30', '00:45'], 'half past two comes twice');
+    const forward = '2027-03-27T23:00:00Z';
+    assert.deepEqual(night('02:00', '03:00', forward), ['01:00', '02:00'], 'two to three does not come');
+    assert.deepEqual(night('02:30', '03:15', forward), ['01:30', '02:15']);
+    assert.deepEqual(night('01:30', '03:30', forward), ['00:30', '01:30']);
+  } finally {
+    if (zone === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = zone;
+    }
+  }
+});
+
 test('without a country it says so, with a wrong one too, and the switches are there', () => {
   clock(new Date(2027, 0, 1, 12));
   const none = start({});

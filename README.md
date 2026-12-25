@@ -23,27 +23,21 @@
 
 ---
 
-HomeKit knows weekdays, but no holidays: the blinds go up at 6:30 on Christmas
-Day as on any other Friday. This plugin adds switches that know them, and an
-automation needs nothing more than "when this switch turns on".
+**Why this exists:** HomeKit knows weekdays, but no holidays. Blinds that go up at
+6:30 from Monday to Friday do so on Christmas Day as well.
 
-- **More than 200 countries**, with the holidays of their states and regions
+This plugin adds switches that know the calendar. Each turns on at a time you
+set, on the days you choose, and off again later. An automation needs nothing
+more than *when this switch turns on*: no shortcut, no conditions.
+
+- **The holidays of more than 200 countries**, with those of their states and
+  regions
+- **Not only holidays:** workdays, weekends, bridge days, and the evening before
+  a day off
+- **As many switches as you like**, each with its days, its name and its times
+- **Extra days** of your own, such as Christmas Eve or a day of leave
 - **Calculated on your machine**, Easter included: no server, no account, nothing
   to update every year
-- **Extra days** of your own, such as Christmas Eve
-- **As many switches as you like**, each with its days, its name and its times
-
-## Installation
-
-Search for **Holiday Switch** under *Plugins* in the Homebridge UI and install
-it, or:
-
-```bash
-npm install -g homebridge-holiday-switch
-```
-
-Then choose the **country**, and the **state** if it has holidays of its own.
-The settings show the next holidays there, and when each switch is on next.
 
 <p align="center">
   <picture>
@@ -52,7 +46,23 @@ The settings show the next holidays there, and when each switch is on next.
   </picture>
 </p>
 
-## The switches
+## Contents
+
+- [In the Home app](#in-the-home-app)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Setting up](#setting-up)
+- [Settings](#settings)
+- [How it works](#how-it-works)
+- [Troubleshooting](#troubleshooting)
+- [More plugins](#more-plugins)
+- [Support](#support)
+- [Licence](#licence)
+
+## In the Home app
+
+Each switch is a tile of its own. It is on from its first time to its second on
+these days:
 
 | On | Which days |
 | --- | --- |
@@ -65,21 +75,58 @@ The settings show the next holidays there, and when each switch is on next.
 | **Before a day off** | For the evening before: a Friday, or Christmas Eve |
 | **Before a workday** | For the evening before: a Sunday, usually |
 
-The first four are there to begin with, from 9:00 to 18:00. Pick one by its name
-to change or delete it, or **+ Add** others — for the same days as well, at
-other times.
+The first four are there to begin with, from 9:00 to 18:00.
 
-## Automations
+**Switched by hand**, a switch stays that way until its next time, or midnight,
+also when Homebridge restarts in between.
 
-In the Home app, add an automation:
+### An automation
 
-1. **An Accessory is Controlled**, choose the switch, **Turns On**.
-2. Choose what should happen.
+1. In the Home app, add an automation: **An Accessory is Controlled**.
+2. Choose the switch, then **Turns On**.
+3. Choose what should happen.
 
 *Turns Off* works the same way, for what should happen at the second time.
-
-Switched by hand, a switch stays that way until its next time, or midnight.
 Automations need a home hub: a HomePod or an Apple TV.
+
+### Ideas for automations
+
+- *When Workday turns on, at 6:30* — open the blinds and warm up the bathroom.
+- *When Day Off turns on, at 9:00* — open the blinds later.
+- *When Before a Day Off turns on, at 20:00* — dim the lights for a film.
+- *When Before a Workday turns on, at 22:00* — turn off the television.
+- *When Bridge Day turns on* — keep the heating down in the office.
+
+## Requirements
+
+- **Homebridge 2** and **Node.js 22.18, 24 or 26**
+- The right time zone on the machine Homebridge runs on
+
+## Installation
+
+Search for **Holiday Switch** under *Plugins* in the Homebridge UI and install
+it, or:
+
+```bash
+npm install -g homebridge-holiday-switch
+```
+
+It can run as a **child bridge**: the plugin's bridge settings in the Homebridge
+UI, or `"_bridge"` in config.json.
+
+## Setting up
+
+**1. The place.** Open the plugin's settings and choose the **country**, and the
+**state** if it has holidays of its own. The next holidays there are listed
+below.
+
+**2. The switches.** Pick one by its name to change it: its name, its days, and
+from when to when it is on. Under the days you see when it is on next. **+ Add**
+adds one, for the same days as another too, at other times. **Delete** what you
+do not need.
+
+**3. The Home app.** Save and restart Homebridge, or the child bridge. A child
+bridge is added to the Home app once, with its QR code from the Homebridge UI.
 
 ## Settings
 
@@ -113,30 +160,69 @@ Automations need a home hub: a HomePod or an Apple TV.
 }
 ```
 
-A switch that is on for the whole day does not turn off and on again between two
-such days, so it starts an automation only on the first.
-
 What counts are full public holidays. Afternoons off, school holidays and days
 such as Mother's Day do not; add them as extra days if you like.
 
+## How it works
+
+**The holidays** come from [date-holidays](https://github.com/commenthol/date-holidays),
+which knows the rules, not only dates: Good Friday is two days before Easter, a
+British holiday on a Sunday moves to a weekday. The plugin works them out for
+the year itself and asks no server.
+
+**The day** is that of the clock of the machine. A holiday counts for the whole
+day; one that begins at sunset, as in Israel, counts on the day after.
+
+**The time** is looked at every full minute, so a switch turns on at 9:00 sharp.
+If Homebridge starts within a switch's times, it is on at once. In the nights the
+clocks change, it turns on once, as in any other.
+
 ## Troubleshooting
 
-**A switch turns on at the wrong time or day:** both are those of the clock of the
-machine Homebridge runs on. Check its time zone.
+**A switch turns on at the wrong time or day**: both are those of the clock of
+the machine Homebridge runs on. Check its time zone.
 
-**A holiday is missing or wrong:** is the state set? The holidays come from
-[date-holidays](https://github.com/commenthol/date-holidays), where they can be
-corrected for everyone. Until then, an extra day helps.
+**A holiday is missing or wrong**: is the state set? If so, it can be corrected
+for everyone at [date-holidays](https://github.com/commenthol/date-holidays/issues).
+Until then, an extra day helps.
+
+**An automation does not run**: did the switch turn on? The log says so, as in
+`Workday: on`. If it did, is there a home hub, and is the automation enabled?
+
+**An automation runs only on the first of several days**: the switch is on from
+`00:00` to `00:00`, and so does not turn on again on the second. Give it other
+times.
+
+**A switch never turns on**: the log says what was left out of the settings, and
+why. Until that is put right, the switch stays in the Home app with its
+automations, but off.
+
+## More plugins
+
+- [**Appliance Monitor**](https://github.com/rummeyer/homebridge-appliance-monitor)
+  — a washing machine, dryer or coffee machine on a smart plug
+- [**Connection Monitor**](https://github.com/rummeyer/homebridge-connection-monitor)
+  — whether the router, the internet or a phone answers, and how fast
+- [**Raspberry Monitor**](https://github.com/rummeyer/homebridge-raspberry-monitor)
+  — a Raspberry Pi: temperature, fan, load and storage
+- [**Synology Monitor**](https://github.com/rummeyer/homebridge-synology-monitor)
+  — a Synology NAS: power, temperature, storage health and updates
+- [**Toniebox 2**](https://github.com/rummeyer/homebridge-toniebox2)
+  — a Toniebox 2: volume, chapters, bedtime and alarm
 
 ## Support
 
 Questions and bugs: [GitHub issues](https://github.com/rummeyer/homebridge-holiday-switch/issues).
+
+When something does not work, the log lines of the plugin help most.
 
 If the plugin is useful to you, you can support its development:
 
 <p>
   <a href="https://buymeacoffee.com/rummeyer"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=000" alt="Buy Me a Coffee"></a>
 </p>
+
+The Homebridge UI shows the same link behind the plugin's **Donate** button.
 
 ## Licence
 

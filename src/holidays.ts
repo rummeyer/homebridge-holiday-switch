@@ -37,8 +37,8 @@ export const states = (country: string): Choices => new Holidays().getStates(cou
 export const regions = (country: string, state: string): Choices => new Holidays().getRegions(country, state, 'en') ?? {};
 
 /**
- * The days a holiday covers at noon. That leaves out afternoons off, which
- * begin later, and gives the right day to a holiday that begins at sunset the
+ * The days a holiday covers around noon. That leaves out afternoons off, which
+ * begin at noon or later, and gives the right day to a holiday that begins at sunset the
  * day before: "2027-04-22 00:00:00 -0600" begins at 18:00 on the 21st.
  */
 function daysOf(date: string, hours: number): string[] {
@@ -46,7 +46,7 @@ function daysOf(date: string, hours: number): string[] {
   const start = Date.parse(`${day}T${time}Z`) + Number(`${sign ?? ''}${shift ?? 0}`) * HOUR;
   const days: string[] = [];
   for (let noon = Math.floor(start / DAY) * DAY + 12 * HOUR; noon < start + hours * HOUR; noon += DAY) {
-    if (noon >= start) {
+    if (noon > start) {
       days.push(new Date(noon).toISOString().slice(0, 10));
     }
   }

@@ -45,7 +45,7 @@ export class HolidaySwitchPlatform implements DynamicPlatformPlugin {
   #launch(): void {
     const added: PlatformAccessory[] = [];
     for (const config of this.#config.switches) {
-      const uuid = this.#api.hap.uuid.generate(`${PLUGIN_NAME}:switch:${config.id}`);
+      const uuid = this.#uuid(config.id);
       const cached = this.#cached.get(uuid);
       this.#cached.delete(uuid);
       const accessory = cached ?? new this.#api.platformAccessory(config.name, uuid);
@@ -53,6 +53,12 @@ export class HolidaySwitchPlatform implements DynamicPlatformPlugin {
       if (!cached) {
         added.push(accessory);
       }
+    }
+    for (const id of this.#config.leftOut) {
+      const uuid = this.#uuid(id);
+      const { Service, Characteristic } = this.#api.hap;
+      this.#cached.get(uuid)?.getService(Service.Switch)?.updateCharacteristic(Characteristic.On, false);
+      this.#cached.delete(uuid);
     }
     if (!this.#config.place.country) {
       this.#log.warn('No country set: choose one in the settings');
@@ -65,6 +71,10 @@ export class HolidaySwitchPlatform implements DynamicPlatformPlugin {
     if (this.#cached.size) {
       this.#api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [...this.#cached.values()]);
     }
+  }
+
+  #uuid(id: string): string {
+    return this.#api.hap.uuid.generate(`${PLUGIN_NAME}:switch:${id}`);
   }
 
   /** Sets the switches, and comes back at the next full minute. */

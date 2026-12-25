@@ -73,6 +73,14 @@ test('another country or state takes what lay within along', async () => {
   assert.deepEqual(form.config(), PLATFORM);
 });
 
+test('a place written by hand that there is not is shown as none, and said', async () => {
+  const form = await open([{ ...PLATFORM, country: 'DE', state: 'ZZ' }]);
+  assert.deepEqual([form.field('country').value, form.field('state').value], ['DE', '']);
+  assert.match(form.error(), /Left out: no state "ZZ"/);
+  const nowhere = await open([{ ...PLATFORM, country: 'XX' }]);
+  assert.equal(nowhere.field('country').value, '');
+});
+
 test('extra days are typed in a row, and a wrong one is said', async () => {
   const form = await open([{ ...PLATFORM, country: 'de', state: 'bw', extraDays: ['12-24'], _bridge: { port: 1 } }]);
   assert.equal(form.field('country').value, 'DE', 'written by hand in small letters');
@@ -108,6 +116,24 @@ test('a switch: its name, days and times; only what differs is written, and goes
   await form.type('to', '');
   assert.deepEqual(form.config().switches, [{ id: 'a', days: 'dayOff' }]);
   assert.deepEqual(form.names(), ['Day Off']);
+});
+
+test('each change is handed on at once, as Save may be next', async () => {
+  const form = await open([PLATFORM]);
+  const input = form.field('from');
+  input.value = '06:30';
+  input.dispatchEvent(new (input.ownerDocument.defaultView.Event)('input', { bubbles: true }));
+  assert.equal(form.config().switches[0].from, '06:30');
+});
+
+test('what was written by hand is shown as the plugin takes it', async () => {
+  const form = await open([{ ...PLATFORM, weekend: ['Friday', ' saturday'], switches: [{ days: 'dayOff', name: 'Lie-in', from: '9:30' }, { days: 'workday' }] }]);
+  assert.equal(form.field('from').value, '09:30');
+  assert.deepEqual([form.field('friday').checked, form.field('saturday').checked], [true, true]);
+  await form.type('name', 'Sleep in');
+  assert.deepEqual(form.config().switches, [
+    { id: 'Lie-in', days: 'dayOff', name: 'Sleep in', from: '09:30' }, { id: 'Workday', days: 'workday' },
+  ], 'renamed, HomeKit knows it as before');
 });
 
 test('switches are picked by name', async () => {

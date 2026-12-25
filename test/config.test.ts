@@ -52,6 +52,8 @@ test('a switch that cannot be is left out and said', () => {
   }
   assert.match(of([{ days: 'sometimes' }]).problems.join(), /^a switch for "sometimes"/);
   assert.equal(of([null, 7]).problems.length, 2);
+  const { config } = readConfig({ switches: [{ id: 'a', days: 'x' }, { days: 'x', name: 'Up' }, { days: 'workday', from: 'x' }, null] });
+  assert.deepEqual(config.leftOut, ['a', 'Up', 'Workday', ''], 'and known by the same id');
   assert.deepEqual(of([{ days: 'workday' }, { days: 'workday' }]).problems, ['a second switch "Workday": give it a name of its own']);
 });
 

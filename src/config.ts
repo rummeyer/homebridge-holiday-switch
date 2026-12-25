@@ -46,6 +46,8 @@ export interface SwitchConfig {
 
 export interface PluginConfig extends CalendarConfig {
   switches: SwitchConfig[];
+  /** The ids of those left out for a mistake, which are to stay in HomeKit until it is put right. */
+  leftOut: string[];
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -54,6 +56,12 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
 function minutes(time: string): number {
   const [, hour, minute] = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(time) ?? [];
   return hour === undefined ? NaN : Number(hour) * 60 + Number(minute);
+}
+
+/** What HomeKit knows an entry of the list by: its id, or else its name. */
+function idOf(value: unknown): string {
+  const raw = (value ?? {}) as Record<string, unknown>;
+  return text(raw.id) || text(raw.name) || (NAMES[raw.days as Kind] ?? '');
 }
 
 /** One entry of the list, or what is wrong with it. */
@@ -71,7 +79,7 @@ export function readSwitch(value: unknown): SwitchConfig | string {
   if (!(from < to)) {
     return `the switch "${name}": its times must be like 09:00, the second later than the first`;
   }
-  return { id: text(raw.id) || name, days, name, from, to };
+  return { id: idOf(raw), days, name, from, to };
 }
 
 export function readConfig(raw: Record<string, unknown>): { config: PluginConfig; problems: string[] } {
@@ -115,15 +123,17 @@ export function readConfig(raw: Record<string, unknown>): { config: PluginConfig
     }
   }
   const switches: SwitchConfig[] = [];
+  const leftOut: string[] = [];
   for (const entry of Array.isArray(raw.switches) ? raw.switches : DEFAULT_SWITCHES) {
     const read = readSwitch(entry);
     if (typeof read === 'string') {
       problems.push(read);
+      leftOut.push(idOf(entry));
     } else if (switches.some(({ id }) => id === read.id)) {
       problems.push(`a second switch "${read.name}": give it a name of its own`);
     } else {
       switches.push(read);
     }
   }
-  return { config: { place, extraDays, weekend, switches }, problems };
+  return { config: { place, extraDays, weekend, switches, leftOut }, problems };
 }

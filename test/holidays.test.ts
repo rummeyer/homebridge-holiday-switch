@@ -33,6 +33,7 @@ test('a holiday that begins at sunset counts on the day after, one of several da
 test('an afternoon off is not a holiday', () => {
   assert.ok(!days('TR').includes('2027-10-28'));
   assert.ok(days('TR').includes('2027-10-29'));
+  assert.ok(!days('CN').includes('2027-03-08'), 'from noon on');
 });
 
 test('a day has one name, and no country no holidays', () => {

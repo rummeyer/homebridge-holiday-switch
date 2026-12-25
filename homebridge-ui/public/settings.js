@@ -114,6 +114,20 @@
     config.switches = Array.isArray(config.switches)
       ? config.switches.filter((each) => each && typeof each === 'object')
       : DEFAULT_SWITCHES.map((each) => ({ ...each }));
+    const newId = () => Math.random().toString(36).slice(2, 10);
+    for (const own of config.switches) {
+      // Without an id HomeKit knows it by its name: kept as its id, so it can be renamed.
+      own.id ||= own.name || KINDS[own.days]?.[1] || newId();
+      for (const key of ['from', 'to']) {
+        // The plugin takes 9:00 as well, a time field does not.
+        if (/^\d:/.test(own[key])) {
+          own[key] = `0${own[key]}`;
+        }
+      }
+    }
+    if (Array.isArray(config.weekend)) {
+      config.weekend = config.weekend.map((day) => String(day).trim().toLowerCase());
+    }
     let pending;
     let asked = 0;
     let selected = config.switches.length ? 0 : -1;
@@ -180,12 +194,11 @@
       next.hidden = !answer.next.length;
     }
 
+    /** Hands the change to Homebridge at once, as Save may be next, and shows what comes of it after a moment. */
     function changed(wait = 0) {
+      homebridge.updatePluginConfig(configs);
       clearTimeout(pending);
-      pending = setTimeout(() => {
-        homebridge.updatePluginConfig(configs);
-        show();
-      }, wait);
+      pending = setTimeout(show, wait);
     }
 
     const standard = (own) => KINDS[own.days]?.[1] ?? 'Switch';
@@ -230,7 +243,7 @@
       const add = el('button', { type: 'button', class: 'btn btn-primary' }, '+ Add');
       add.addEventListener('click', () => {
         // An id of its own, so it stays the same switch in HomeKit under another name.
-        const own = { id: Math.random().toString(36).slice(2, 10), days: 'holiday' };
+        const own = { id: newId(), days: 'holiday' };
         config.switches.push(own);
         nameByDays(own);
         selected = config.switches.length - 1;
