@@ -3,27 +3,48 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { DEFAULT_NAME, readConfig } from '../src/config.ts';
+import { DEFAULT_NAME, DEFAULT_SWITCHES, KINDS, readConfig } from '../src/config.ts';
 import { preview } from '../src/preview.ts';
 import { PLATFORM_NAME } from '../src/settings.ts';
 import { file, page } from './page.ts';
 
-test('without settings there is a name and nothing else', () => {
-  assert.deepEqual(readConfig({}), { config: { name: 'Public Holiday', place: {}, extraDays: [] }, problems: [] });
+const HOLIDAY = { kind: 'holiday', name: 'Public Holiday', from: 540, to: 1080 };
+const NO_HOLIDAY = { kind: 'noHoliday', name: 'No Holiday', from: 540, to: 1080 };
+
+test('without settings there are both switches, from nine to six', () => {
+  assert.deepEqual(readConfig({}), {
+    config: { name: DEFAULT_NAME, place: {}, weekends: false, switches: [HOLIDAY, NO_HOLIDAY], extraDays: [] }, problems: [],
+  });
 });
 
 test('codes are taken in small letters too', () => {
-  const { config, problems } = readConfig({ name: ' Feiertag ', country: 'de', state: 'by', region: 'a', extraDays: ['12-24', ' 2027-05-07 ', '02-29'] });
-  assert.deepEqual(config, { name: 'Feiertag', place: { country: 'DE', state: 'BY', region: 'A' }, extraDays: ['12-24', '2027-05-07', '02-29'] });
+  const { config, problems } = readConfig({ name: ' Free ', country: 'de', state: 'by', region: 'a', weekends: true, extraDays: ['12-24', ' 2027-05-07 ', '02-29'] });
+  assert.deepEqual([config.name, config.place, config.weekends], ['Free', { country: 'DE', state: 'BY', region: 'A' }, true]);
+  assert.deepEqual(config.extraDays, ['12-24', '2027-05-07', '02-29']);
   assert.deepEqual(problems, []);
 });
 
+test('a switch has its own name and times, midnight being the end of the day, or is left out', () => {
+  const { config, problems } = readConfig({ holiday: { name: 'Lie-in', from: '9:30', to: '00:00' }, noHoliday: { enabled: false, from: 'x' } });
+  assert.deepEqual(config.switches, [{ kind: 'holiday', name: 'Lie-in', from: 570, to: 1440 }]);
+  assert.deepEqual(problems, []);
+});
+
+test('times that cannot be are said, and the usual ones taken', () => {
+  for (const times of [{ from: '18:00', to: '09:00' }, { from: '25:00' }, { to: 'noon' }, { from: '10:00', to: '10:00' }]) {
+    const { config, problems } = readConfig({ holiday: times });
+    assert.deepEqual(config.switches, [HOLIDAY, NO_HOLIDAY]);
+    assert.equal(problems.length, 1, JSON.stringify(times));
+    assert.match(problems[0]!, /"Public Holiday" must be like 09:00/);
+  }
+});
+
 test('what is wrong is left out and said', () => {
-  assert.deepEqual(readConfig({ country: 'XX', state: 'BW' }), {
-    config: { name: DEFAULT_NAME, place: {}, extraDays: [] }, problems: ['no country "XX" is known'],
-  });
-  assert.deepEqual(readConfig({ country: 'DE', state: 'ZZ' }).problems, ['no state "ZZ" is known in DE']);
-  assert.deepEqual(readConfig({ country: 'DE', state: 'BY', region: 'ZZ' }).problems, ['no region "ZZ" is known in DE-BY']);
+  const wrong = readConfig({ country: 'XX', state: 'BW' });
+  assert.deepEqual(wrong.config.place, {});
+  assert.deepEqual(wrong.problems, ['left out: no country "XX" is known']);
+  assert.deepEqual(readConfig({ country: 'DE', state: 'ZZ' }).problems, ['left out: no state "ZZ" is known in DE']);
+  assert.deepEqual(readConfig({ country: 'DE', state: 'BY', region: 'ZZ' }).problems, ['left out: no region "ZZ" is known in DE-BY']);
   const { config, problems } = readConfig({ country: 7, extraDays: ['24.12.', '13-01', '2027-02-29', 5, '12-31'] });
   assert.deepEqual(config.extraDays, ['12-31']);
   assert.equal(problems.length, 4);
@@ -45,7 +66,12 @@ test('schema and page know the plugin by the same names', () => {
   const schema = JSON.parse(readFileSync(file('config.schema.json'), 'utf8'));
   assert.equal(schema.pluginAlias, PLATFORM_NAME);
   assert.equal(schema.schema.properties.name.default, DEFAULT_NAME);
+  for (const kind of KINDS) {
+    const { name, from, to } = schema.schema.properties[kind].properties;
+    assert.deepEqual({ name: name.placeholder, from: from.placeholder, to: to.placeholder }, DEFAULT_SWITCHES[kind]);
+  }
   const { window, run } = page();
   run('homebridge-ui/public/settings.js');
   assert.equal(window.HolidaySettings.DEFAULT_NAME, DEFAULT_NAME);
+  assert.deepEqual(JSON.parse(JSON.stringify(window.HolidaySettings.SWITCHES)), DEFAULT_SWITCHES);
 });

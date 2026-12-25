@@ -2,7 +2,7 @@
   "pluginAlias": "HolidaySwitch",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "A switch that is on while it is a public holiday, for automations that should run, or not run, on holidays.",
+  "headerDisplay": "Two switches for automations: one turns on at a set time on public holidays, the other on all other days.",
   "customUi": true,
   "customUiPath": "./homebridge-ui",
   "schema": {
@@ -11,8 +11,8 @@
       "name": {
         "title": "Name",
         "type": "string",
-        "default": "Public Holiday",
-        "description": "The name of the switch when it is first added, and the log prefix."
+        "default": "Holiday Switch",
+        "description": "Only the log prefix."
       },
       "country": {
         "title": "Country",
@@ -39,6 +39,65 @@
           "placeholder": "12-24"
         },
         "description": "Days that count as well: 12-24 for every year, 2027-05-07 for one."
+      },
+      "weekends": {
+        "title": "Weekends count as holidays",
+        "type": "boolean",
+        "default": false
+      },
+      "holiday": {
+        "title": "On holidays",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "title": "Switch for holidays",
+            "type": "boolean",
+            "default": true
+          },
+          "name": {
+            "title": "Name",
+            "type": "string",
+            "placeholder": "Public Holiday"
+          },
+          "from": {
+            "title": "On from",
+            "type": "string",
+            "placeholder": "09:00"
+          },
+          "to": {
+            "title": "To",
+            "type": "string",
+            "placeholder": "18:00",
+            "description": "00:00 is the end of the day."
+          }
+        }
+      },
+      "noHoliday": {
+        "title": "On other days",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "title": "Switch for all other days",
+            "type": "boolean",
+            "default": true
+          },
+          "name": {
+            "title": "Name",
+            "type": "string",
+            "placeholder": "No Holiday"
+          },
+          "from": {
+            "title": "On from",
+            "type": "string",
+            "placeholder": "09:00"
+          },
+          "to": {
+            "title": "To",
+            "type": "string",
+            "placeholder": "18:00",
+            "description": "00:00 is the end of the day."
+          }
+        }
       }
     }
   }

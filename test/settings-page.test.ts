@@ -5,7 +5,7 @@ import test from 'node:test';
 import { preview } from '../src/preview.ts';
 import { page, settle } from './page.ts';
 
-const PLATFORM = { platform: 'HolidaySwitch', name: 'Public Holiday' };
+const PLATFORM = { platform: 'HolidaySwitch', name: 'Holiday Switch' };
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
 
 async function open(configs: object[] = [], request?: (path: string, config: any) => Promise<unknown>) {
@@ -82,13 +82,33 @@ test('extra days are typed in a row, and a wrong one is said', async () => {
   assert.deepEqual(form.config()._bridge, { port: 1 }, 'the rest stays');
 });
 
-test('the name goes back to the default when emptied', async () => {
+test('a switch: its name and times, only what differs is written, and goes again', async () => {
   const form = await open([PLATFORM]);
-  assert.equal(form.field('name').value, '');
-  await form.type('name', 'Feiertag');
-  assert.equal(form.config().name, 'Feiertag');
-  await form.type('name', ' ');
-  assert.equal(form.config().name, 'Public Holiday');
+  assert.equal(form.field('holiday-from').value, '09:00');
+  await form.type('holiday-from', '10:30');
+  await form.type('holiday-name', 'Lie-in');
+  await form.type('noHoliday-to', '00:00');
+  assert.deepEqual(form.config(), { ...PLATFORM, holiday: { from: '10:30', name: 'Lie-in' }, noHoliday: { to: '00:00' } });
+  await form.type('holiday-from', '20:00');
+  assert.match(form.error(), /"Lie-in" must be like 09:00, the second later/);
+  await form.type('holiday-from', '09:00');
+  await form.type('holiday-name', ' ');
+  await form.type('noHoliday-to', '');
+  assert.deepEqual(form.config(), PLATFORM);
+});
+
+test('a switch and the weekends are ticked', async () => {
+  const form = await open([{ ...PLATFORM, holiday: { from: '07:00' }, noHoliday: { enabled: false } }]);
+  const shown = (kind: string) => !form.field(`${kind}-name`).closest('.hs-switch').hidden;
+  assert.deepEqual([shown('holiday'), shown('noHoliday')], [true, false]);
+  const tick = async (id: string) => { form.field(id).click(); await form.pass(10); };
+  await tick('noHoliday');
+  assert.ok(shown('noHoliday'));
+  await tick('holiday');
+  await tick('weekends');
+  assert.deepEqual(form.config(), { ...PLATFORM, holiday: { from: '07:00', enabled: false }, weekends: true });
+  await tick('weekends');
+  assert.equal('weekends' in form.config(), false);
 });
 
 test('an answer that comes late does not replace a newer one, and none is said', async () => {
