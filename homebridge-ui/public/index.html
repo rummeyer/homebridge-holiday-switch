@@ -1,0 +1,21 @@
+<!--
+  Settings page shown inside the Homebridge UI, in an iframe the host provides;
+  `homebridge.*` is injected by it. The host supplies Bootstrap and the active
+  theme, so styling stays minimal. Homebridge's generated form is kept hidden:
+  it cannot offer the states of the country just chosen.
+-->
+<script src="settings.js"></script>
+
+<div class="card mb-3">
+  <div class="card-body" id="hs-settings"></div>
+</div>
+
+<script>
+  (async () => {
+    homebridge.hideSchemaForm();
+    const style = document.createElement('style');
+    style.textContent = window.HolidaySettings.css;
+    document.head.append(style);
+    await window.HolidaySettings.mount(document.getElementById('hs-settings'), { homebridge });
+  })();
+</script>

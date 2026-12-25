@@ -1,0 +1,45 @@
+{
+  "pluginAlias": "HolidaySwitch",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "A switch that is on while it is a public holiday, for automations that should run, or not run, on holidays.",
+  "customUi": true,
+  "customUiPath": "./homebridge-ui",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "Public Holiday",
+        "description": "The name of the switch when it is first added, and the log prefix."
+      },
+      "country": {
+        "title": "Country",
+        "type": "string",
+        "placeholder": "DE",
+        "description": "Its two-letter code."
+      },
+      "state": {
+        "title": "State",
+        "type": "string",
+        "placeholder": "BW",
+        "description": "The code of the state or province, where it has holidays of its own."
+      },
+      "region": {
+        "title": "Region",
+        "type": "string",
+        "description": "The code of the region within the state, where it has holidays of its own."
+      },
+      "extraDays": {
+        "title": "Extra days",
+        "type": "array",
+        "items": {
+          "type": "string",
+          "placeholder": "12-24"
+        },
+        "description": "Days that count as well: 12-24 for every year, 2027-05-07 for one."
+      }
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "name": "homebridge-holiday-switch",
+  "displayName": "Holiday Switch",
+  "version": "0.1.0",
+  "description": "Homebridge plugin with a switch that is on while it is a public holiday, by country and state, for HomeKit automations that should run, or not run, on holidays",
+  "license": "MIT",
+  "author": "Oliver Rummeyer",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rummeyer/homebridge-holiday-switch.git"
+  },
+  "bugs": {
+    "url": "https://github.com/rummeyer/homebridge-holiday-switch/issues"
+  },
+  "homepage": "https://github.com/rummeyer/homebridge-holiday-switch#readme",
+  "main": "dist/index.js",
+  "type": "module",
+  "engines": {
+    "node": "^22.18.0 || ^24.0.0 || ^26.0.0",
+    "homebridge": "^2.0.0"
+  },
+  "files": [
+    "dist",
+    "homebridge-ui",
+    "config.schema.json",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "clean": "rm -rf dist",
+    "test": "npm run build && node --test test/*.test.ts",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-include='homebridge-ui/**' test/*.test.ts",
+    "prepare": "npm run build",
+    "prepublishOnly": "npm run clean && npm test"
+  },
+  "keywords": [
+    "homebridge-plugin",
+    "supports-hap",
+    "holiday",
+    "public-holiday",
+    "feiertag",
+    "calendar",
+    "switch",
+    "automation",
+    "homekit"
+  ],
+  "funding": [
+    {
+      "type": "buymeacoffee",
+      "url": "https://buymeacoffee.com/rummeyer"
+    }
+  ],
+  "devDependencies": {
+    "@homebridge/hap-nodejs": "^2.2.3",
+    "@types/node": "^22.20.4",
+    "homebridge": "^2.4.0",
+    "jsdom": "^31.3.0",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@homebridge/plugin-ui-utils": "^2.2.6",
+    "date-holidays": "^4.0.1"
+  }
+}
