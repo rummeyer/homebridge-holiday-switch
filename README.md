@@ -23,8 +23,10 @@
 
 ---
 
-**Why this exists:** HomeKit knows weekdays, but no holidays. Blinds that go up at
-6:30 from Monday to Friday do so on Christmas Day as well.
+**Why this exists:** on Christmas morning my coffee machine turned on at **7:00**.
+On weekends it waits until 10:00, and on a holiday it should do the same. But
+Christmas Day was a Friday, and HomeKit knows weekdays, not holidays: to it, that
+was a morning like any other.
 
 This plugin adds switches that know the calendar. Each turns on at a time you
 set, on the days you choose, and off again later. An automation needs nothing
@@ -91,8 +93,9 @@ Automations need a home hub: a HomePod or an Apple TV.
 
 ### Ideas for automations
 
-- *When Workday turns on, at 6:30* — open the blinds and warm up the bathroom.
-- *When Day Off turns on, at 9:00* — open the blinds later.
+- *When Workday turns on, at 7:00* — turn on the coffee machine.
+- *When Day Off turns on, at 10:00* — turn it on later, on weekends and holidays
+  alike.
 - *When Before a Day Off turns on, at 20:00* — dim the lights for a film.
 - *When Before a Workday turns on, at 22:00* — turn off the television.
 - *When Bridge Day turns on* — keep the heating down in the office.
@@ -154,8 +157,8 @@ bridge is added to the Home app once, with its QR code from the Homebridge UI.
   "state": "BW",
   "extraDays": ["12-24", "12-31"],
   "switches": [
-    { "days": "workday", "from": "06:30", "to": "08:00" },
-    { "days": "dayOff", "name": "Lie-in", "from": "09:00", "to": "10:00" }
+    { "days": "workday", "from": "07:00", "to": "08:00" },
+    { "days": "dayOff", "name": "Lie-in", "from": "10:00", "to": "11:00" }
   ]
 }
 ```
