@@ -1,13 +1,25 @@
-/** The kinds of day a switch can be for, and which day is which. */
+/** The days a switch can be for, and which day is which. */
 import { dayOf, daysOff } from './holidays.ts';
 import type { Holiday, Place } from './holidays.ts';
 
+/** Every day is exactly one of these. A holiday at the weekend is a holiday. */
+export const TYPES = ['workday', 'bridgeDay', 'weekend', 'holiday'] as const;
+export type DayType = (typeof TYPES)[number];
+
+/** What a switch was for before several types could be ticked. These overlap, and go on as they were. */
 export const KINDS = ['holiday', 'noHoliday', 'workday', 'weekend', 'dayOff', 'bridgeDay', 'beforeDayOff', 'beforeWorkday'] as const;
 export type Kind = (typeof KINDS)[number];
 
+/** The days a switch is for. */
+export interface Days {
+  days: DayType[] | Kind;
+  /** On the day before instead. */
+  before: boolean;
+}
+
 export interface CalendarConfig {
   place: Place;
-  /** "12-24" for every year, "2027-05-07" for one. */
+  /** "12-24" for every year, "2027-05-07" for one, or two of them with " to " between. */
   extraDays: string[];
   /** The days of the week that are the weekend, 0 for Sunday. */
   weekend: number[];
@@ -34,6 +46,16 @@ export class Calendar {
     return days.get(dayOf(date));
   }
 
+  typeOf(date: Date): DayType {
+    return this.is('holiday', date) ? 'holiday' : this.is('weekend', date) ? 'weekend' : this.is('bridgeDay', date) ? 'bridgeDay' : 'workday';
+  }
+
+  /** Whether *date* is a day the switch is for. */
+  matches({ days, before }: Days, date: Date): boolean {
+    const day = before ? daysAfter(date, 1) : date;
+    return typeof days === 'string' ? this.is(days, day) : days.includes(this.typeOf(day));
+  }
+
   is(kind: Kind, date: Date): boolean {
     const off = (days: number): boolean => this.is('dayOff', daysAfter(date, days));
     switch (kind) {
@@ -49,11 +71,11 @@ export class Calendar {
     }
   }
 
-  /** The next day of this kind from *date* on, within a year or so. */
-  next(kind: Kind, date: Date): string | undefined {
-    for (let days = 0; days < 400; days++) {
-      const day = daysAfter(date, days);
-      if (this.is(kind, day)) {
+  /** The next day the switch is for from *date* on, within a year or so. */
+  next(days: Days, date: Date): string | undefined {
+    for (let ahead = 0; ahead < 400; ahead++) {
+      const day = daysAfter(date, ahead);
+      if (this.matches(days, day)) {
         return dayOf(day);
       }
     }

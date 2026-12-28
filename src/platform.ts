@@ -5,14 +5,16 @@
 import type { API, DynamicPlatformPlugin, Logging, PlatformAccessory, PlatformConfig } from 'homebridge';
 
 import { readConfig } from './config.ts';
-import type { PluginConfig } from './config.ts';
+import type { PluginConfig, SwitchConfig } from './config.ts';
 import { Calendar } from './days.ts';
-import type { Kind } from './days.ts';
 import { dayOf, nextDaysOff } from './holidays.ts';
 import { PLATFORM_NAME, PLUGIN_NAME } from './settings.ts';
 import { DaySwitch } from './switch.ts';
 
 const MINUTE = 60_000;
+
+/** What the log calls today. */
+const TODAY = { workday: 'a workday', bridgeDay: 'a bridge day', weekend: 'a weekend day', holiday: 'a holiday' };
 
 export class HolidaySwitchPlatform implements DynamicPlatformPlugin {
   readonly #log: Logging;
@@ -20,7 +22,7 @@ export class HolidaySwitchPlatform implements DynamicPlatformPlugin {
   readonly #config: PluginConfig;
   readonly #cached = new Map<string, PlatformAccessory>();
   readonly #calendar: Calendar;
-  readonly #switches: { days: Kind; daySwitch: DaySwitch }[] = [];
+  readonly #switches: { config: SwitchConfig; daySwitch: DaySwitch }[] = [];
   #day = '';
   #timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -49,7 +51,7 @@ export class HolidaySwitchPlatform implements DynamicPlatformPlugin {
       const cached = this.#cached.get(uuid);
       this.#cached.delete(uuid);
       const accessory = cached ?? new this.#api.platformAccessory(config.name, uuid);
-      this.#switches.push({ days: config.days, daySwitch: new DaySwitch(this.#api, this.#log, accessory, config) });
+      this.#switches.push({ config, daySwitch: new DaySwitch(this.#api, this.#log, accessory, config) });
       if (!cached) {
         added.push(accessory);
       }
@@ -85,17 +87,16 @@ export class HolidaySwitchPlatform implements DynamicPlatformPlugin {
       this.#day = day;
       this.#newDay(now);
     }
-    for (const { days, daySwitch } of this.#switches) {
-      daySwitch.look(now, this.#calendar.is(days, now));
+    for (const { config, daySwitch } of this.#switches) {
+      daySwitch.look(now, this.#calendar.matches(config, now));
     }
     this.#timer = setTimeout(() => this.#look(), MINUTE - (now.getTime() % MINUTE));
   }
 
   #newDay(now: Date): void {
     const { place, extraDays } = this.#config;
-    const kind = this.#calendar.is('weekend', now) ? 'a weekend day' : 'a workday';
     const holiday = this.#calendar.holiday(now);
     const next = nextDaysOff(place, extraDays, this.#day, 2).find(({ day }) => day > this.#day);
-    this.#log.info(`${this.#day} is ${holiday ? `a holiday, ${holiday.name}` : kind}.${next ? ` Next holiday: ${next.name}, ${next.day}` : ''}`);
+    this.#log.info(`${this.#day} is ${holiday ? `a holiday, ${holiday.name}` : TODAY[this.#calendar.typeOf(now)]}.${next ? ` Next holiday: ${next.name}, ${next.day}` : ''}`);
   }
 }

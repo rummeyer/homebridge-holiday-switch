@@ -21,16 +21,18 @@
     { id: 'weekend', days: 'weekend' },
   ];
   const DEFAULT_WEEKEND = ['saturday', 'sunday'];
-  /** Each kind of day: how it is chosen, and the name of its switch. */
+  /** The types of day to tick; every day is one of them. */
+  const TYPES = { workday: 'Workdays', bridgeDay: 'Bridge days', weekend: 'Weekends', holiday: 'Public holidays' };
+  /** What could be chosen before there were types to tick: the name of its switch, what it ticks, and whether the day before. */
   const KINDS = {
-    holiday: ['Public holidays', 'Public Holiday'],
-    noHoliday: ['No holiday', 'No Holiday'],
-    workday: ['Workdays', 'Workday'],
-    weekend: ['Weekends', 'Weekend'],
-    dayOff: ['Days off', 'Day Off'],
-    bridgeDay: ['Bridge days', 'Bridge Day'],
-    beforeDayOff: ['Before a day off', 'Before a Day Off'],
-    beforeWorkday: ['Before a workday', 'Before a Workday'],
+    holiday: ['Public Holiday', ['holiday'], false],
+    noHoliday: ['No Holiday', ['workday', 'bridgeDay', 'weekend'], false],
+    workday: ['Workday', ['workday', 'bridgeDay'], false],
+    weekend: ['Weekend', ['weekend'], false],
+    dayOff: ['Day Off', ['weekend', 'holiday'], false],
+    bridgeDay: ['Bridge Day', ['bridgeDay'], false],
+    beforeDayOff: ['Before a Day Off', ['weekend', 'holiday'], true],
+    beforeWorkday: ['Before a Workday', ['workday', 'bridgeDay'], true],
   };
   const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
@@ -42,6 +44,8 @@
   .hs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem 1rem; }
   .hs-grid.hs-switch { grid-template-columns: 1fr 1fr; }
   .hs-grid .form-select, .hs-grid .form-control { width: 100%; }
+  .hs-wide { grid-column: 1 / -1; }
+  .hs-ticks { display: grid; gap: .35rem; }
   .hs-week { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
   /* Not Bootstrap's form-check: Homebridge's styles come after these and would move the box. */
   .hs-check { display: flex; align-items: center; gap: .4rem; }
@@ -78,6 +82,41 @@
       object[key] = value;
     }
   }
+
+  /** The types ticked for a switch, and whether it is for the day before. */
+  function ticked(own) {
+    if (Array.isArray(own.days)) {
+      return { types: Object.keys(TYPES).filter((type) => own.days.includes(type)), before: own.before === true };
+    }
+    const [, types, before] = KINDS[own.days] ?? ['', [], false];
+    return { types, before: before || own.before === true };
+  }
+
+  /** What a switch is called without a name of its own; as nameOf in src/config.ts. */
+  function standard(own) {
+    if (!Array.isArray(own.days)) {
+      return KINDS[own.days]?.[0] ?? 'Switch';
+    }
+    const { types, before } = ticked(own);
+    const has = (type) => types.includes(type);
+    if (!types.length) {
+      return 'Switch';
+    }
+    if (types.length === 4) {
+      return 'Every Day';
+    }
+    if (types.length === 3 && !has('holiday') && !before) {
+      return 'No Holiday';
+    }
+    const parts = [
+      ...(has('workday') ? ['Workday'] : has('bridgeDay') ? ['Bridge Day'] : []),
+      ...(has('weekend') && has('holiday') ? ['Day Off'] : has('weekend') ? ['Weekend'] : has('holiday') ? ['Public Holiday'] : []),
+    ];
+    return `${before ? 'Before a ' : ''}${parts.join(' or ')}`;
+  }
+
+  /** "12-24, 12-27 to 12-30" as a list; a space parts days as well as a comma. */
+  const extraDays = (text) => text.replace(/\s+to\s+/gi, '_').split(/[\s,;]+/).filter(Boolean).map((day) => day.replaceAll('_', ' to '));
 
   /**
    * Makes `button` ask "SURE?" on the first click and run `onSure` on a second
@@ -117,7 +156,7 @@
     const newId = () => Math.random().toString(36).slice(2, 10);
     for (const own of config.switches) {
       // Without an id HomeKit knows it by its name: kept as its id, so it can be renamed.
-      own.id ||= own.name || KINDS[own.days]?.[1] || newId();
+      own.id ||= own.name || (ticked(own).types.length ? standard(own) : newId());
       for (const key of ['from', 'to']) {
         // The plugin takes 9:00 as well, a time field does not.
         if (/^\d:/.test(own[key])) {
@@ -190,7 +229,7 @@
       showNext();
       problems.replaceChildren(...answer.problems.map((problem) => el('div', {}, `Left out: ${problem}`)));
       problems.hidden = !answer.problems.length;
-      days.replaceChildren(...answer.next.flatMap((holiday) => [el('dt', {}, written(holiday.day)), el('dd', {}, holiday.name)]));
+      days.replaceChildren(...answer.next.flatMap((holiday) => [el('dt', {}, written(holiday.day)), el('dd', {}, holiday.to ? `Extra days, to ${written(holiday.to)}` : holiday.name)]));
       next.hidden = !answer.next.length;
     }
 
@@ -201,7 +240,6 @@
       pending = setTimeout(show, wait);
     }
 
-    const standard = (own) => KINDS[own.days]?.[1] ?? 'Switch';
     const nameOf = (own) => own.name || standard(own);
 
     /** Gives a switch the name of its days, with a number if another has it. */
@@ -221,7 +259,7 @@
     function showNext() {
       const line = switches.querySelector('.hs-next');
       if (line) {
-        line.textContent = nextOn[selected] ? `Next: ${written(nextOn[selected])}` : 'Not on in the next year.';
+        line.textContent = nextOn[selected] ? `Next: ${written(nextOn[selected])}, ${config.switches[selected].from ?? DEFAULTS.from}` : 'Not on in the next year.';
       }
     }
 
@@ -243,13 +281,13 @@
       const add = el('button', { type: 'button', class: 'btn btn-primary' }, '+ Add');
       add.addEventListener('click', () => {
         // An id of its own, so it stays the same switch in HomeKit under another name.
-        const own = { id: newId(), days: 'holiday' };
+        const own = { id: newId(), days: ['holiday'] };
         config.switches.push(own);
         nameByDays(own);
         selected = config.switches.length - 1;
         changed();
         renderSwitches();
-        container.querySelector('#hs-on').focus();
+        container.querySelector('#hs-name').focus();
       });
       const remove = askTwice(el('button', { type: 'button', class: 'btn btn-outline-danger' }, 'Delete'), () => {
         config.switches.splice(selected, 1);
@@ -265,7 +303,16 @@
     /** The switch picked: its name, its days, its times. */
     function switchForm(own) {
       const name = el('input', { type: 'text', class: 'form-control', id: 'hs-name' });
-      const kind = el('select', { class: 'form-select', id: 'hs-on' }, ...Object.entries(KINDS).map(([key, [label]]) => el('option', { value: key }, label)));
+      const now = ticked(own);
+      const choice = (type, id, label, checked, group = {}) => {
+        const input = el('input', { type, class: 'form-check-input', id, ...group });
+        input.checked = checked;
+        input.addEventListener('change', setDays);
+        return [input, el('div', { class: 'hs-check' }, input, el('label', { for: id }, label))];
+      };
+      const types = Object.entries(TYPES).map(([type, label]) => [type, ...choice('checkbox', `hs-on-${type}`, label, now.types.includes(type))]);
+      const [, onDayRow] = choice('radio', 'hs-that-day', 'On the day', !now.before, { name: 'hs-when' });
+      const [dayBefore, dayBeforeRow] = choice('radio', 'hs-day-before', 'The day before', now.before, { name: 'hs-when' });
       const nameError = el('div', { class: 'hs-error' });
       nameError.textContent = 'Another switch has this name.';
       const showClash = () => {
@@ -282,16 +329,21 @@
         showName();
         changed(500);
       });
-      kind.addEventListener('change', () => {
+      function setDays() {
         const follow = namedByDays(own);
-        own.days = kind.value;
+        own.days = types.filter(([, input]) => input.checked).map(([type]) => type);
+        if (dayBefore.checked) {
+          own.before = true;
+        } else {
+          delete own.before;
+        }
         if (follow) {
           nameByDays(own);
           name.value = own.name ?? '';
         }
         showName();
         changed();
-      });
+      }
       const time = (key) => {
         const input = el('input', { type: 'time', class: 'form-control', id: `hs-${key}` });
         input.value = own[key] ?? DEFAULTS[key];
@@ -302,14 +354,17 @@
         return input;
       };
       name.value = own.name ?? '';
-      kind.value = own.days;
       const nameField = field('Name', name);
       nameField.append(nameError);
-      const onField = field('On', kind);
-      onField.append(el('div', { class: 'hs-help hs-next' }));
+      nameField.classList.add('hs-wide');
+      const group = (label, ...rows) => el('div', { role: 'group', 'aria-label': label }, el('div', { class: 'form-label' }, label), ...rows);
+      const onField = group('On', el('div', { class: 'hs-ticks' }, ...types.map(([, , row]) => row)));
+      const whenField = group('When', el('div', { class: 'hs-ticks' }, onDayRow, dayBeforeRow));
+      const about = el('div', { class: 'hs-help hs-wide' }, 'A bridge day is a workday between two days off. A holiday at the weekend is a public holiday.');
       name.placeholder = standard(own);
       showClash();
-      return el('div', { class: 'hs-grid hs-switch' }, nameField, onField, field('From', time('from')), field('To', time('to')));
+      return el('div', { class: 'hs-grid hs-switch' }, nameField, onField, whenField, about,
+        field('From', time('from')), field('To', time('to')), el('div', { class: 'hs-help hs-next hs-wide' }));
     }
 
     /** The days of the weekend, to tick. */
@@ -349,7 +404,7 @@
       changed();
     });
     extra.addEventListener('input', () => {
-      set(config, 'extraDays', extra.value.split(/[\s,;]+/).filter(Boolean));
+      set(config, 'extraDays', extraDays(extra.value));
       changed(500);
     });
 
@@ -361,7 +416,7 @@
       el('div', { class: 'hs-title' }, 'Holidays'),
       el('div', { class: 'hs-grid' },
         field('Country', country), stateField, regionField,
-        field('Extra days', extra, '12-24 for every year, 2027-05-07 for one.')),
+        field('Extra days', extra, '12-24 for every year, 2027-05-07 for one, 12-24 to 12-31 for several.')),
       el('div', { class: 'hs-title' }, 'Weekend'), week(),
       problems, next);
     await show();
@@ -369,5 +424,5 @@
     await homebridge.updatePluginConfig(configs);
   }
 
-  root.HolidaySettings = { mount, css, DEFAULTS, DEFAULT_SWITCHES, DEFAULT_WEEKEND, KINDS };
+  root.HolidaySettings = { mount, css, DEFAULTS, DEFAULT_SWITCHES, DEFAULT_WEEKEND, TYPES, KINDS, ticked, standard };
 })(window);

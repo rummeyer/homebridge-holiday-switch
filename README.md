@@ -36,8 +36,8 @@ more than *when this switch turns on*: no shortcut, no conditions.
   regions
 - **Not only holidays:** workdays, weekends, bridge days, and the evening before
   a day off
-- **As many switches as you like**, each with its days, its name and its times
-- **Extra days** of your own, such as Christmas Eve or a day of leave
+- **As many switches as you like**, each with the kinds of day you tick, its name and its times
+- **Extra days** of your own, such as Christmas Eve or a week of leave
 - **Calculated on your machine**, Easter included: no server, no account, nothing
   to update every year
 
@@ -68,16 +68,21 @@ these days:
 
 | On | Which days |
 | --- | --- |
-| **Public holidays** | Holidays and your extra days |
-| **No holiday** | All days but those, weekends included |
-| **Workdays** | Monday to Friday, without holidays |
-| **Weekends** | Saturday and Sunday, or the days you tick |
-| **Days off** | Weekends and holidays |
+| **Workdays** | Monday to Friday, without holidays and bridge days |
 | **Bridge days** | One workday between two days off, such as the Friday after Ascension Day |
-| **Before a day off** | For the evening before: a Friday, or Christmas Eve |
-| **Before a workday** | For the evening before: a Sunday, usually |
+| **Weekends** | Saturday and Sunday, or the days you tick, without holidays |
+| **Public holidays** | Holidays and your extra days, also at the weekend |
 
-The first four are there to begin with, from 9:00 to 18:00.
+Every day is exactly one of these, and a switch is for as many of them as you
+tick: weekends and public holidays for all days off, bridge days as well if you
+take them.
+
+**The day before** turns it on a day earlier, for the evening before: with
+weekends and public holidays ticked, that is a Friday, or the day before
+Christmas.
+
+There are four switches to begin with, from 9:00 to 18:00: Public Holiday, No
+Holiday, Workday and Weekend.
 
 **Switched by hand**, a switch stays that way until its next time, or midnight,
 also when Homebridge restarts in between.
@@ -123,10 +128,10 @@ UI, or `"_bridge"` in config.json.
 **state** if it has holidays of its own. The next holidays there are listed
 below.
 
-**2. The switches.** Pick one by its name to change it: its name, its days, and
-from when to when it is on. Under the days you see when it is on next. **+ Add**
-adds one, for the same days as another too, at other times. **Delete** what you
-do not need.
+**2. The switches.** Pick one by its name to change it: its name, the days to tick,
+and from when to when it is on. Below you see when it is on next. **+ Add** adds
+one, for the same days as another too, at other times. **Delete** what you do not
+need.
 
 **3. The Home app.** Save and restart Homebridge, or the child bridge. A child
 bridge is added to the Home app once, with its QR code from the Homebridge UI.
@@ -135,16 +140,17 @@ bridge is added to the Home app once, with its QR code from the Homebridge UI.
 
 | | Default | |
 | --- | --- | --- |
-| `switches` | the first four above | The list of switches, see below |
+| `switches` | the four above | The list of switches, see below |
 | `country` | none | Its two-letter code, such as `DE` |
 | `state` | none | The code of the state or province, such as `BW`. Without it, only the holidays of the whole country count. |
 | `region` | none | The code of a region within the state, where it has holidays of its own |
-| `extraDays` | none | Days that count as holidays too: `12-24` for every year, `2027-05-07` for one |
+| `extraDays` | none | Days that count as holidays too: `12-24` for every year, `2027-05-07` for one. Several in a row: `12-24 to 12-31`, or `2027-05-07 to 2027-05-14` |
 | `weekend` | `["saturday", "sunday"]` | The days of the weekend |
 
 | For each switch | Default | |
 | --- | --- | --- |
-| `days` | | `holiday`, `noHoliday`, `workday`, `weekend`, `dayOff`, `bridgeDay`, `beforeDayOff` or `beforeWorkday` |
+| `days` | | A list of `workday`, `bridgeDay`, `weekend` and `holiday` |
+| `before` | `false` | `true` for the day before those |
 | `name` | that of its days | Its name in HomeKit when it is first added |
 | `from`, `to` | `09:00`, `18:00` | When it is on. `to` must be the later one; `00:00` there is the end of the day. |
 | `id` | the name | What HomeKit knows it by. The settings page gives each one its own, so it can be renamed. |
@@ -155,13 +161,16 @@ bridge is added to the Home app once, with its QR code from the Homebridge UI.
   "name": "Holiday Switch",
   "country": "DE",
   "state": "BW",
-  "extraDays": ["12-24", "12-31"],
+  "extraDays": ["12-24 to 12-31"],
   "switches": [
-    { "days": "workday", "from": "07:00", "to": "08:00" },
-    { "days": "dayOff", "name": "Lie-in", "from": "10:00", "to": "11:00" }
+    { "days": ["workday"], "from": "07:00", "to": "08:00" },
+    { "days": ["bridgeDay", "weekend", "holiday"], "name": "Lie-in", "from": "10:00", "to": "11:00" }
   ]
 }
 ```
+
+Settings from 1.0 with a single kind, such as `"days": "dayOff"`, go on working as
+they did.
 
 What counts are full public holidays. Afternoons off, school holidays and days
 such as Mother's Day do not; add them as extra days if you like.

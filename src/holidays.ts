@@ -21,6 +21,9 @@ export interface Holiday {
   name: string;
 }
 
+/** What a day is called that is one only by the settings. */
+export const EXTRA = 'Extra day';
+
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
@@ -72,13 +75,23 @@ export function publicHolidays(place: Place, year: number): Holiday[] {
   return [...found].map(([day, name]) => ({ day, name })).sort((a, b) => a.day.localeCompare(b.day));
 }
 
+/** Whether *extra*, a day or "one to another", takes in *day*. */
+function covers(extra: string, day: string): boolean {
+  const [from, to = from] = extra.split(' to ') as [string, string?];
+  // Without a year it is for every year.
+  const own = day.slice(-from.length);
+  // "12-27 to 01-05" goes over New Year.
+  return from <= to ? own >= from && own <= to : own >= from || own <= to;
+}
+
 /** The holidays of *place* and the *extraDays* in *year*, in order. */
 export function daysOff(place: Place, extraDays: string[], year: number): Holiday[] {
   const days = publicHolidays(place, year);
-  for (const extra of extraDays) {
-    const day = extra.length === 5 ? `${year}-${extra}` : extra;
-    if (day.startsWith(`${year}-`) && exists(day) && !days.some((holiday) => holiday.day === day)) {
-      days.push({ day, name: 'Extra day' });
+  const known = new Set(days.map(({ day }) => day));
+  for (let date = new Date(year, 0, 1, 12); extraDays.length && date.getFullYear() === year; date.setDate(date.getDate() + 1)) {
+    const day = dayOf(date);
+    if (!known.has(day) && extraDays.some((extra) => covers(extra, day))) {
+      days.push({ day, name: EXTRA });
     }
   }
   return days.sort((a, b) => a.day.localeCompare(b.day));

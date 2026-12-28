@@ -29,7 +29,7 @@ export class DaySwitch {
     this.#log = log;
     this.#accessory = accessory;
     this.#config = config;
-    this.#settings = `${config.days} ${config.from}-${config.to}`;
+    this.#settings = `${config.days}${config.before ? ' before' : ''} ${config.from}-${config.to}`;
     const context = accessory.context as Context;
     // With other settings since, what was set by hand is over.
     if (context.byHand && context.byHand.settings !== this.#settings) {

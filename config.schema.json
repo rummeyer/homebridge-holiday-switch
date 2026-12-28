@@ -27,58 +27,44 @@
             },
             "days": {
               "title": "On",
-              "type": "string",
-              "default": "holiday",
-              "oneOf": [
-                {
-                  "title": "Public holidays",
-                  "enum": [
-                    "holiday"
-                  ]
-                },
-                {
-                  "title": "No holiday",
-                  "enum": [
-                    "noHoliday"
-                  ]
-                },
-                {
-                  "title": "Workdays",
-                  "enum": [
-                    "workday"
-                  ]
-                },
-                {
-                  "title": "Weekends",
-                  "enum": [
-                    "weekend"
-                  ]
-                },
-                {
-                  "title": "Days off",
-                  "enum": [
-                    "dayOff"
-                  ]
-                },
-                {
-                  "title": "Bridge days",
-                  "enum": [
-                    "bridgeDay"
-                  ]
-                },
-                {
-                  "title": "Before a day off",
-                  "enum": [
-                    "beforeDayOff"
-                  ]
-                },
-                {
-                  "title": "Before a workday",
-                  "enum": [
-                    "beforeWorkday"
-                  ]
-                }
-              ]
+              "type": "array",
+              "uniqueItems": true,
+              "default": [
+                "holiday"
+              ],
+              "items": {
+                "type": "string",
+                "oneOf": [
+                  {
+                    "title": "Workdays",
+                    "enum": [
+                      "workday"
+                    ]
+                  },
+                  {
+                    "title": "Bridge days",
+                    "enum": [
+                      "bridgeDay"
+                    ]
+                  },
+                  {
+                    "title": "Weekends",
+                    "enum": [
+                      "weekend"
+                    ]
+                  },
+                  {
+                    "title": "Public holidays",
+                    "enum": [
+                      "holiday"
+                    ]
+                  }
+                ]
+              }
+            },
+            "before": {
+              "title": "The day before",
+              "type": "boolean"
             },
             "name": {
               "title": "Name",
@@ -122,7 +108,7 @@
           "type": "string",
           "placeholder": "12-24"
         },
-        "description": "Days that count as well: 12-24 for every year, 2027-05-07 for one."
+        "description": "Days that count as well: 12-24 for every year, 2027-05-07 for one, 12-24 to 12-31 for several."
       },
       "weekend": {
         "title": "Weekend",

@@ -35,6 +35,16 @@ async function open(configs: object[] = [], request?: (path: string, config: any
     names: () => [...box.querySelectorAll('#hs-list option')].map((option: any) => option.textContent),
     nextOn: () => box.querySelector('.hs-next').textContent,
     box,
+    /** Ticks exactly these types of day. */
+    async tick(...types: string[]) {
+      for (const type of ['workday', 'bridgeDay', 'weekend', 'holiday']) {
+        if (field(`on-${type}`).checked !== types.includes(type)) {
+          field(`on-${type}`).click();
+        }
+      }
+      await pass(10);
+    },
+    ticked: () => ['workday', 'bridgeDay', 'weekend', 'holiday'].filter((type) => field(`on-${type}`).checked),
     choose: (id: string, value: string) => change(id, value, 'change'),
     type: (id: string, value: string) => change(id, value, 'input'),
     shown: (id: string) => !field(id).parentElement.hidden,
@@ -98,15 +108,16 @@ test('extra days are typed in a row, and a wrong one is said', async () => {
 
 test('a switch: its name, days and times; only what differs is written, and goes again', async () => {
   const form = await open([PLATFORM]);
-  assert.deepEqual([form.names(), form.field('from').value, form.nextOn()], [['Workday'], '09:00', 'Next: Mon, 20 Dec 2027']);
-  await form.choose('on', 'weekend');
-  assert.deepEqual([form.names(), form.field('name').placeholder, form.nextOn()], [['Weekend'], 'Weekend', 'Next: Sat, 25 Dec 2027']);
+  assert.deepEqual([form.names(), form.field('from').value, form.nextOn()], [['Workday'], '09:00', 'Next: Mon, 20 Dec 2027, 09:00']);
+  assert.deepEqual(form.ticked(), ['workday', 'bridgeDay'], 'as it was before there were types to tick');
+  await form.tick('weekend');
+  assert.deepEqual([form.names(), form.field('name').placeholder, form.nextOn()], [['Weekend'], 'Weekend', 'Next: Sat, 25 Dec 2027, 09:00']);
   await form.type('name', 'Lie-in');
   await form.type('from', '10:30');
   await form.type('to', '00:00');
   assert.deepEqual(form.names(), ['Lie-in']);
-  assert.deepEqual(form.config().switches, [{ id: 'a', days: 'weekend', name: 'Lie-in', from: '10:30', to: '00:00' }]);
-  await form.choose('on', 'dayOff');
+  assert.deepEqual(form.config().switches, [{ id: 'a', days: ['weekend'], name: 'Lie-in', from: '10:30', to: '00:00' }]);
+  await form.tick('weekend', 'holiday');
   assert.deepEqual(form.names(), ['Lie-in'], 'a name of its own stays');
   await form.type('to', '08:00');
   assert.match(form.error(), /Left out: the switch "Lie-in"/);
@@ -114,7 +125,7 @@ test('a switch: its name, days and times; only what differs is written, and goes
   await form.type('name', ' ');
   await form.type('from', '09:00');
   await form.type('to', '');
-  assert.deepEqual(form.config().switches, [{ id: 'a', days: 'dayOff' }]);
+  assert.deepEqual(form.config().switches, [{ id: 'a', days: ['weekend', 'holiday'] }]);
   assert.deepEqual(form.names(), ['Day Off']);
 });
 
@@ -141,7 +152,7 @@ test('switches are picked by name', async () => {
   assert.deepEqual(form.names(), ['Up', 'Switch', 'Weekend']);
   assert.equal(form.field('from').value, '06:30');
   await form.choose('list', '2');
-  assert.deepEqual([form.field('on').value, form.field('from').value, form.nextOn()], ['weekend', '09:00', 'Next: Sat, 25 Dec 2027']);
+  assert.deepEqual([form.ticked(), form.field('from').value, form.nextOn()], [['weekend'], '09:00', 'Next: Sat, 25 Dec 2027, 09:00']);
   await form.type('from', '10:00');
   assert.deepEqual(form.config().switches[2], { id: 'c', days: 'weekend', from: '10:00' });
   const clash = () => !form.field('name').parentElement.querySelector('.hs-error').hidden;
@@ -159,13 +170,13 @@ test('one more is added with a name not taken, which follows its days, and delet
   await form.press(form.button('+ Add'));
   assert.deepEqual(form.names(), ['Workday', 'Public Holiday', 'Public Holiday 2']);
   assert.equal(form.field('list').value, '2', 'and is the one shown');
-  await form.choose('on', 'workday');
+  await form.tick('workday');
   assert.deepEqual(form.names(), ['Workday', 'Public Holiday', 'Workday 2']);
-  await form.choose('on', 'bridgeDay');
+  await form.tick('bridgeDay');
   const [, one, two] = form.config().switches;
   assert.match(`${one.id} ${two.id}`, /^\w{4,8} \w{4,8}$/);
   assert.notEqual(one.id, two.id);
-  assert.deepEqual({ ...two, id: '' }, { id: '', days: 'bridgeDay' }, 'its usual name is not written');
+  assert.deepEqual({ ...two, id: '' }, { id: '', days: ['bridgeDay'] }, 'its usual name is not written');
 
   await form.press(form.button('Delete'));
   assert.equal(form.names().length, 3);
@@ -215,4 +226,34 @@ test('an answer that comes late does not replace a newer one, and none is said',
 
   const silent = await open([PLATFORM], async () => { throw new Error('gone'); });
   assert.match(silent.error(), /cannot be loaded/);
+});
+
+test('the day before is chosen, and shown for a switch from before', async () => {
+  const form = await open([{ ...PLATFORM, country: 'DE', switches: [{ id: 'a', days: 'beforeDayOff' }, { id: 'b', days: ['bridgeDay', 'holiday'] }] }]);
+  assert.deepEqual([form.ticked(), form.field('day-before').checked, form.names()], [['weekend', 'holiday'], true, ['Before a Day Off', 'Bridge Day or Public Holiday']]);
+  assert.deepEqual(form.config().switches[0], { id: 'a', days: 'beforeDayOff' }, 'not written anew until it is changed');
+  await form.press(form.field('that-day'));
+  assert.deepEqual(form.config().switches[0], { id: 'a', days: ['weekend', 'holiday'] });
+  await form.press(form.field('day-before'));
+  assert.deepEqual(form.config().switches[0], { id: 'a', days: ['weekend', 'holiday'], before: true });
+  assert.equal(form.nextOn(), 'Next: Fri, 24 Dec 2027, 09:00');
+  await form.choose('list', '1');
+  assert.deepEqual([form.ticked(), form.field('that-day').checked], [['bridgeDay', 'holiday'], true]);
+});
+
+test('with nothing ticked the switch is left out and said, until something is', async () => {
+  const form = await open([PLATFORM]);
+  await form.tick();
+  assert.match(form.error(), /at least one kind of day/);
+  assert.deepEqual([form.names(), form.nextOn()], [['Switch'], 'Not on in the next year.']);
+  await form.tick('workday', 'bridgeDay', 'weekend', 'holiday');
+  assert.deepEqual([form.names(), form.error()], [['Every Day'], '']);
+});
+
+test('a range of extra days is typed with "to"', async () => {
+  const form = await open([PLATFORM]);
+  await form.type('extra', '12-24, 2027-12-27 to 2027-12-28; 12-31 01-02');
+  assert.deepEqual(form.config().extraDays, ['12-24', '2027-12-27 to 2027-12-28', '12-31', '01-02']);
+  assert.equal(form.error(), '');
+  assert.deepEqual(form.days().slice(0, 4), ['Fri, 24 Dec 2027 Extra day', 'Mon, 27 Dec 2027 Extra days, to Tue, 28 Dec 2027', 'Fri, 31 Dec 2027 Extra day', 'Sun, 2 Jan 2028 Extra day']);
 });
