@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/homebridge/homebridge/wiki/Verified-Plugins"><img src="https://img.shields.io/badge/homebridge-verified-blueviolet?color=%23491F59" alt="verified by Homebridge"></a>
   <a href="https://www.npmjs.com/package/homebridge-holiday-switch"><img src="https://img.shields.io/npm/v/homebridge-holiday-switch?label=npm" alt="npm"></a>
   <a href="https://www.npmjs.com/package/homebridge-holiday-switch"><img src="https://img.shields.io/npm/dt/homebridge-holiday-switch" alt="Downloads"></a>
   <a href="https://github.com/rummeyer/homebridge-holiday-switch/actions/workflows/build.yml"><img src="https://github.com/rummeyer/homebridge-holiday-switch/actions/workflows/build.yml/badge.svg" alt="CI"></a>
@@ -104,6 +105,10 @@ Automations need a home hub: a HomePod or an Apple TV.
 - *When Before a Day Off turns on, at 20:00* — dim the lights for a film.
 - *When Before a Workday turns on, at 22:00* — turn off the television.
 - *When Bridge Day turns on* — keep the heating down in the office.
+
+**Sleeping in on bridge days too?** Untick bridge days for the switch that turns
+the coffee machine on early, and tick them for the one that does so later. For a
+week of leave, add it to the extra days.
 
 ## Requirements
 
